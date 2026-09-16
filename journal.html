@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拍摄手记 · 故事与技巧</title>
+<meta name="description" content="拍摄过程中的故事、失败案例与可直接上手的技巧：曝光底线、器材取舍、和被摄者相处的方法。">
+<meta name="theme-color" content="#0b0a09">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0a09'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23e8401f'/%3E%3C/svg%3E">
+
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/lqip.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/components.css">
+
+<script>document.documentElement.classList.add('js');</script>
+</head>
+
+<body class="atmosphere">
+
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="index.html">
+      <span class="brand__mark" data-bind="photographerLatin">PHOTOGRAPHER</span>
+      <span class="brand__sub" data-bind="siteName">站点名</span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a class="nav__link" href="index.html">首页</a>
+      <a class="nav__link" href="gallery.html">画廊</a>
+      <a class="nav__link" href="journal.html" aria-current="page">拍摄手记</a>
+      <a class="nav__link" href="about.html">关于</a>
+    </nav>
+    <div class="header__aside">
+      <a class="btn" href="mailto:hello@example.com" data-bind-href="email">
+        约拍 <span class="btn__arrow" aria-hidden="true">→</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-drawer" aria-label="打开导航菜单">
+        <span class="nav-toggle__bars" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="nav-drawer" id="nav-drawer">
+  <a class="nav-drawer__link" href="index.html">首页 <span>01</span></a>
+  <a class="nav-drawer__link" href="gallery.html">画廊 <span>02</span></a>
+  <a class="nav-drawer__link" href="journal.html">拍摄手记 <span>03</span></a>
+  <a class="nav-drawer__link" href="about.html">关于 <span>04</span></a>
+</div>
+
+<main id="main">
+
+  <header class="page-head">
+    <div class="container">
+      <div class="page-head__top">
+        <p class="index-tag">03 — 拍摄手记</p>
+        <p class="mono-label">7 篇 · 持续更新</p>
+      </div>
+      <div class="grid-12" style="align-items: end">
+        <div class="page-head__main">
+          <h1 class="page-head__title reveal" style="--i:0">手记 <em>/ Notes</em></h1>
+        </div>
+        <div class="page-head__aside">
+          <p class="page-head__lede reveal" style="--i:1">
+            写清楚每一张是怎么来的：当时的判断、改过的参数、以及事后觉得做错的地方。技巧和故事混在一起写，因为现场本来就不分家。
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="container" style="padding-top: var(--space-7)">
+
+    <!-- 头条：大图 + 标题压图，编辑版面的开场 -->
+    <article class="feature-post">
+      <a class="feature-post__link" href="journal-post.html">
+        <div class="feature-post__frame develop" data-develop data-lqip="hero-rain">
+          <img data-src="assets/images/hero-rain.jpg"
+               data-srcset="assets/images/hero-rain-sm.jpg 560w, assets/images/hero-rain-md.jpg 1000w, assets/images/hero-rain.jpg 1600w"
+               sizes="(max-width: 900px) 92vw, 56vw"
+               width="1024" height="1398" loading="lazy" decoding="async"
+               alt="雨夜的街道，一个人撑着半透明的伞走过，湿沥青反射着远处的钠灯与一块红色霓虹">
+        </div>
+      </a>
+
+      <div>
+        <p class="index-tag">头条 · 技巧</p>
+        <h2 class="feature-post__title">
+          <a class="link-sweep" href="journal-post.html">等一场雨：雨夜街头的手持快门底线</a>
+        </h2>
+        <p class="feature-post__desc">
+          1/60s、f/1.8、ISO 1600 是我在雨里能稳住的三条线。这篇拆开讲怎么在噪点和糊掉之间找到那个点，以及为什么我最后把防抖关掉了。
+        </p>
+        <p class="mono-label" style="margin-top: var(--space-6)">2026.03.12 · 约 12 分钟</p>
+      </div>
+    </article>
+
+    <h2 class="visually-hidden">全部手记</h2>
+
+    <div class="journal-list">
+
+      <article class="post-row reveal" style="--i:0">
+        <p class="post-row__no">02</p>
+        <p class="post-row__date">2025.12.04</p>
+        <div>
+          <h3 class="post-row__title"><a class="link-sweep" href="journal-post.html">为什么要用 200mm 拍雾</a></h3>
+          <p class="post-row__desc">广角拍雾是记录，长焦拍雾是编排。压缩感会把十公里外的山脊叠成一摞纸——这是构图，不是记录。</p>
+        </div>
+        <p class="note__tags"><span>器材</span><span>风景</span></p>
+      </article>
+
+      <article class="post-row reveal" style="--i:1">
+        <p class="post-row__no">03</p>
+        <p class="post-row__date">2025.11.20</p>
+        <div>
+          <h3 class="post-row__title"><a class="link-sweep" href="journal-post.html">和被摄者相处的前十分钟</a></h3>
+          <p class="post-row__desc">这十分钟不拍照。人像里最难的不是光，是让对方相信镜头后面这个人值得信任。</p>
+        </div>
+        <p class="note__tags"><span>故事</span><span>人像</span></p>
+      </article>
+
+      <article class="post-row reveal" style="--i:2">
+        <p class="post-row__no">04</p>
+        <p class="post-row__date">2025.10.18</p>
+        <div>
+          <h3 class="post-row__title"><a class="link-sweep" href="journal-post.html">三十秒曝光：把海面抹平之后</a></h3>
+          <p class="post-row__desc">长曝的难点从来不是器材，是构图。水面一旦变成灰雾，画面就只剩石头的位置关系可以依靠。</p>
+        </div>
+        <p class="note__tags"><span>技巧</span><span>风景</span></p>
+      </article>
+
+      <article class="post-row reveal" style="--i:3">
+        <p class="post-row__no">05</p>
+        <p class="post-row__date">2025.09.02</p>
+        <div>
+          <h3 class="post-row__title"><a class="link-sweep" href="journal-post.html">自冲自扫的第一年，我踩过的坑</a></h3>
+          <p class="post-row__desc">温度差一度、时间差三十秒，出来的东西就完全不是同一卷。附上我现在的固定流程和一张自查表。</p>
+        </div>
+        <p class="note__tags"><span>器材</span><span>胶片</span></p>
+      </article>
+
+      <article class="post-row reveal" style="--i:4">
+        <p class="post-row__no">06</p>
+        <p class="post-row__date">2025.07.22</p>
+        <div>
+          <h3 class="post-row__title"><a class="link-sweep" href="journal-post.html">正午的硬光不是敌人</a></h3>
+          <p class="post-row__desc">所有人都在劝你避开中午。但正午能给出一年里最锐利的影子——问题只在于你把它放在画面的什么位置。</p>
+        </div>
+        <p class="note__tags"><span>技巧</span><span>街头</span></p>
+      </article>
+
+      <article class="post-row reveal" style="--i:5">
+        <p class="post-row__no">07</p>
+        <p class="post-row__date">2025.06.15</p>
+        <div>
+          <h3 class="post-row__title"><a class="link-sweep" href="journal-post.html">一张照片到底什么时候算拍完了</a></h3>
+          <p class="post-row__desc">我的标准是：当我说不出它还能怎么更好的时候。在那之前，它只是素材。关于取舍与停手。</p>
+        </div>
+        <p class="note__tags"><span>故事</span><span>随笔</span></p>
+      </article>
+
+    </div>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer__top">
+      <div>
+        <p class="footer__wordmark"><span data-bind="siteName">站点名</span><span class="footer__dot" aria-hidden="true">.</span><em>Develop</em></p>
+        <p class="mono-label" style="margin-top: var(--space-5)" data-bind="tagline">以光为墨，以银盐为纸</p>
+      </div>
+      <div class="footer__col">
+        <h3>目录</h3>
+        <ul>
+          <li><a href="index.html">首页</a></li>
+          <li><a href="gallery.html">画廊</a></li>
+          <li><a href="journal.html">拍摄手记</a></li>
+          <li><a href="about.html">关于</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h3>系列</h3>
+        <ul>
+          <li><a href="gallery.html?cat=portrait">面孔练习</a></li>
+          <li><a href="gallery.html?cat=landscape">无人的风景</a></li>
+          <li><a href="gallery.html?cat=street">夜行</a></li>
+          <li><a href="gallery.html?cat=still">静物</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h3>在别处</h3>
+        <ul data-social></ul>
+      </div>
+    </div>
+    <div class="footer__bottom">
+      <p>© 2026 <span data-bind="photographer">摄影师名</span> · 保留所有权利</p>
+      <p>本站不追踪、不使用 Cookie，也没有广告</p>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" type="button" data-to-top aria-label="回到页面顶部">
+  <span aria-hidden="true">↑</span>
+</button>
+
+<script src="scripts/site.config.js"></script>
+<script src="scripts/main.js"></script>
+</body>
+</html>

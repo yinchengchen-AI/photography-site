@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>等一场雨：雨夜街头的手持快门底线 · 拍摄手记</title>
+<meta name="description" content="1/60s、f/1.8、ISO 1600 是我在雨里能稳住的三条线。这篇拆开讲怎么在噪点和糊掉之间找到那个点，以及为什么我最后把防抖关掉了。">
+<meta name="theme-color" content="#0b0a09">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0a09'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23e8401f'/%3E%3C/svg%3E">
+
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/lqip.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/components.css">
+
+<script>document.documentElement.classList.add('js');</script>
+</head>
+
+<body class="atmosphere">
+
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="index.html">
+      <span class="brand__mark" data-bind="photographerLatin">PHOTOGRAPHER</span>
+      <span class="brand__sub" data-bind="siteName">站点名</span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a class="nav__link" href="index.html">首页</a>
+      <a class="nav__link" href="gallery.html">画廊</a>
+      <a class="nav__link" href="journal.html" aria-current="page">拍摄手记</a>
+      <a class="nav__link" href="about.html">关于</a>
+    </nav>
+    <div class="header__aside">
+      <a class="btn" href="mailto:hello@example.com" data-bind-href="email">
+        约拍 <span class="btn__arrow" aria-hidden="true">→</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-drawer" aria-label="打开导航菜单">
+        <span class="nav-toggle__bars" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="nav-drawer" id="nav-drawer">
+  <a class="nav-drawer__link" href="index.html">首页 <span>01</span></a>
+  <a class="nav-drawer__link" href="gallery.html">画廊 <span>02</span></a>
+  <a class="nav-drawer__link" href="journal.html">拍摄手记 <span>03</span></a>
+  <a class="nav-drawer__link" href="about.html">关于 <span>04</span></a>
+</div>
+
+<main id="main">
+
+  <article>
+    <header class="post-head">
+      <div class="container">
+        <div class="post-head__meta">
+          <p class="mono-label"><a class="link-sweep" href="journal.html">← 拍摄手记</a></p>
+          <p class="mono-label">2026.03.12</p>
+          <p class="mono-label">技巧 · 街头</p>
+          <p class="mono-label">约 12 分钟</p>
+        </div>
+
+        <h1 class="post-head__title reveal" style="--i:0">等一场雨：雨夜街头的手持快门底线</h1>
+
+        <p class="post-head__standfirst reveal" style="--i:1">
+          1/60s、f/1.8、ISO 1600 是我在雨里能稳住的三条线。这篇拆开讲怎么在噪点和糊掉之间找到那个点，以及为什么我最后把防抖关掉了。
+        </p>
+      </div>
+
+      <div class="container">
+        <figure class="post-hero develop" data-develop data-lqip="hero-rain">
+          <img data-src="assets/images/hero-rain.jpg"
+               data-srcset="assets/images/hero-rain-sm.jpg 560w, assets/images/hero-rain-md.jpg 1000w, assets/images/hero-rain.jpg 1600w"
+               sizes="(max-width: 900px) 92vw, 88vw"
+               width="1024" height="1398" loading="lazy" decoding="async"
+               alt="雨夜的街道，一个人撑着半透明的伞走过，湿沥青反射着远处的钠灯与一块红色霓虹">
+        </figure>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="post-layout">
+
+        <div class="prose">
+          <p>
+            雨天的夜里，街上的信息量会突然变成原来的两倍。路面多了一层倒影，每一盏灯都有了两个位置；而雨本身又给了画面一层噪点状的运动痕迹。这是我最喜欢的天气，也是我废片率最高的天气。
+          </p>
+          <p>
+            下面这几条不是理论，是过去三个雨季里用掉大约四十卷负片换来的。每条我都会说明「为什么」，因为参数抄过去是没用的——你的手和我的手不一样稳。
+          </p>
+
+          <h2>一、先定快门，再定别的</h2>
+          <p>
+            绝大多数人拍夜里的雨会先把 ISO 拉满，然后祈祷快门够用。我的顺序正好相反：先把快门钉在 <strong>1/60s</strong>，再看光圈，最后才让 ISO 去补剩下的窟窿。
+          </p>
+          <p>
+            原因是这三者在画面上留下的痕迹性质完全不同。<strong>快门不够，画面直接废掉</strong>——糊了的东西没有补救余地。ISO 高了会出噪点，但噪点是颗粒状的、均匀的，最多让画面脏一点，而胶片本来就有颗粒。光圈开了景深浅，但那是我主动要的效果。
+          </p>
+          <p>
+            所以 1/60s 是我的地板，不是我的目标。为什么是 1/60 而不是 1/125？因为 35mm 镜头手持、等行人走到位的那一刻按快门，真正决定成败的是行人自身的移动速度，不是我的手抖。人在正常步速下走 1/60 秒大约移动 2 厘米——在 3 米距离上，这点位移可以接受，甚至能让雨伞边缘带出一丝恰到好处的动态。
+          </p>
+
+          <figure>
+            <div class="develop" data-develop data-lqip="street-alley" style="aspect-ratio: 4 / 3; border-radius: var(--radius-xs)">
+              <img data-src="assets/images/street-alley.jpg"
+                   data-srcset="assets/images/street-alley-sm.jpg 560w, assets/images/street-alley-md.jpg 1000w, assets/images/street-alley.jpg 1600w"
+                   sizes="(max-width: 900px) 92vw, 58vw"
+                   width="1536" height="932" loading="lazy" decoding="async"
+                   alt="黄昏的窄巷，成排的招牌亮着，一个行人走过时留下轻微的运动模糊">
+            </div>
+            <figcaption>
+              同一套参数用在另一条巷子：Fujifilm X-Pro3 · XF 23mm f/2 · ƒ/2 · 1/125s · ISO 800。这条巷子光源更密，快门可以提一档。
+            </figcaption>
+          </figure>
+
+          <h2>二、光圈开到底，但要接受它的代价</h2>
+          <p>
+            1/60s 定完，f/1.8 几乎是唯一的选择。代价是两个：一是边角画质会明显下降，二是雨伞和人物不能严格在同一焦平面。
+          </p>
+          <p>
+            第一个代价我认了——夜雨照片的焦点永远在光斑和人物轮廓上，边角本来就是黑的。第二个代价要主动利用：<strong>让伞稍微失焦一点反而更好</strong>，因为半透明的伞在失焦时会变成一块柔和的色块，把人物从背景里托出来。
+          </p>
+
+          <blockquote>
+            参数是用来兜底的，不是用来复制的。先想清楚这张照片里哪一样东西绝对不能糊，剩下的都可以让步。
+            <cite>—— 我的拍摄笔记 · 2026 年 3 月</cite>
+          </blockquote>
+
+          <h2>三、把防抖关掉</h2>
+          <p>
+            这条最反直觉。我关防抖的原因不是它没用，而是<strong>它让我变懒</strong>。开着防抖的时候，我会不自觉地用到 1/15s，然后得到一堆「背景清晰、行人拖成一条线」的照片——技术上不算废片，但完全不是我想要的。街上拍的是人的动作，不是建筑的静止。
+          </p>
+          <p>
+            关掉之后，我的身体会自己进入一种更紧的状态：肘部收紧、按快门时屏住呼吸、连拍只按两下。这比任何稳定器都管用。
+          </p>
+
+          <h2>四、曝光补偿减 1/3 到 2/3 档</h2>
+          <p>
+            湿沥青的反光会让测光表严重误判，它以为场景很亮，于是把整张照片压暗，人物的脸就彻底没了。我的做法是<strong>固定减 1/3 到 2/3 档</strong>，然后只保护高光——让霓虹和灯箱有一点溢出没关系，那是雨夜该有的样子。
+          </p>
+          <p>
+            数码上我会直接看直方图，确认高光没有大面积死白就收工。胶片没有回放，所以养成习惯比什么都重要。
+          </p>
+
+          <h2>五、等，比走更重要</h2>
+          <p>
+            最后一个不是参数。雨夜里我大概会在一盏灯下站十五到二十分钟，什么都不做，只是看人从哪个方向来、走得快不快、伞是什么颜色。真正按下的快门通常不超过五张。
+          </p>
+          <p>
+            这不是什么玄学。雨夜的光环境在十分钟内是基本不变的，唯一在变的是人。既然变量只有一个，那就把它等对。
+          </p>
+        </div>
+
+        <!-- 粘性侧栏：本文涉及的照片参数与速查清单 -->
+        <aside class="post-aside">
+          <p class="index-tag">速查</p>
+
+          <dl class="exif-list" style="margin-top: var(--space-5)">
+            <dt>快门</dt><dd>1/60s（地板）</dd>
+            <dt>光圈</dt><dd>ƒ/1.8</dd>
+            <dt>ISO</dt><dd>ISO 1600</dd>
+            <dt>曝光补偿</dt><dd>−1/3 ~ −2/3 EV</dd>
+            <dt>防抖</dt><dd>关闭</dd>
+            <dt>焦段</dt><dd>35mm</dd>
+            <dt>胶片</dt><dd>Portra 400（推 2 档）</dd>
+          </dl>
+
+          <p class="mono-label" style="margin-top: var(--space-7)">三条底线</p>
+          <ol style="margin-top: var(--space-4); color: var(--color-text-dim); font-size: var(--fs-sm); display: grid; gap: var(--space-3)">
+            <li>1 · 快门先定，其余迁就它</li>
+            <li>2 · 只保护高光，让霓虹溢出</li>
+            <li>3 · 只等一个变量：人</li>
+          </ol>
+
+          <p style="margin-top: var(--space-7)">
+            <a class="btn" href="gallery.html?cat=street">看街头系列 <span class="btn__arrow" aria-hidden="true">→</span></a>
+          </p>
+        </aside>
+      </div>
+
+      <!-- 上/下篇 -->
+      <nav class="post-nav" aria-label="文章导航">
+        <div class="post-nav__item">
+          <p class="mono-label">下一篇</p>
+          <p class="post-nav__title">
+            <a class="link-sweep" href="journal-post.html">为什么要用 200mm 拍雾</a>
+          </p>
+        </div>
+        <div class="post-nav__item post-nav__item--next">
+          <p class="mono-label">回到列表</p>
+          <p class="post-nav__title">
+            <a class="link-sweep" href="journal.html">全部拍摄手记 →</a>
+          </p>
+        </div>
+      </nav>
+    </div>
+  </article>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer__top">
+      <div>
+        <p class="footer__wordmark"><span data-bind="siteName">站点名</span><span class="footer__dot" aria-hidden="true">.</span><em>Develop</em></p>
+        <p class="mono-label" style="margin-top: var(--space-5)" data-bind="tagline">以光为墨，以银盐为纸</p>
+      </div>
+      <div class="footer__col">
+        <h3>目录</h3>
+        <ul>
+          <li><a href="index.html">首页</a></li>
+          <li><a href="gallery.html">画廊</a></li>
+          <li><a href="journal.html">拍摄手记</a></li>
+          <li><a href="about.html">关于</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h3>系列</h3>
+        <ul>
+          <li><a href="gallery.html?cat=portrait">面孔练习</a></li>
+          <li><a href="gallery.html?cat=landscape">无人的风景</a></li>
+          <li><a href="gallery.html?cat=street">夜行</a></li>
+          <li><a href="gallery.html?cat=still">静物</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h3>在别处</h3>
+        <ul data-social></ul>
+      </div>
+    </div>
+    <div class="footer__bottom">
+      <p>© 2026 <span data-bind="photographer">摄影师名</span> · 保留所有权利</p>
+      <p>本站不追踪、不使用 Cookie，也没有广告</p>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" type="button" data-to-top aria-label="回到页面顶部">
+  <span aria-hidden="true">↑</span>
+</button>
+
+<script src="scripts/site.config.js"></script>
+<script src="scripts/main.js"></script>
+</body>
+</html>

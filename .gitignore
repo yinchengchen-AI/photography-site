@@ -1,0 +1,30 @@
+# ── 依赖 ──────────────────────────────────────────────────────────────
+node_modules/
+
+# ── 运行时数据（绝不进版本库，也绝不 rsync 到线上覆盖）────────────────
+# 这里放着数据库与上传暂存。同步代码时用 --exclude server/data，
+# 否则 --delete 会把线上的数据库删掉。
+server/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# ── 由脚本生成的派生产物 ──────────────────────────────────────────────
+# 这两个都是「可由数据库重建」的：
+#   styles/lqip.css    ←  npm run regen
+#   assets/images/*    ←  assets/images/*.jpg 由上传流程产出
+# 建议进版本库（图片就是内容），但如果仓库体积敏感可以忽略派生档：
+# assets/images/*-md.jpg
+# assets/images/*-sm.jpg
+# assets/images/*-source.jpg
+
+# ── Python 缓存 ───────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+
+# ── 系统与编辑器 ──────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

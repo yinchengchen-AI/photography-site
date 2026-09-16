@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>画廊 · 全部作品</title>
+<meta name="description" content="按人像、风景、街头、静物分类的全部摄影作品，支持高清灯箱浏览与完整拍摄参数查看。">
+<meta name="theme-color" content="#0b0a09">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0a09'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23e8401f'/%3E%3C/svg%3E">
+
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/lqip.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/components.css">
+
+<script>document.documentElement.classList.add('js');</script>
+</head>
+
+<body class="atmosphere">
+
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="index.html">
+      <span class="brand__mark" data-bind="photographerLatin">PHOTOGRAPHER</span>
+      <span class="brand__sub" data-bind="siteName">站点名</span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a class="nav__link" href="index.html">首页</a>
+      <a class="nav__link" href="gallery.html" aria-current="page">画廊</a>
+      <a class="nav__link" href="journal.html">拍摄手记</a>
+      <a class="nav__link" href="about.html">关于</a>
+    </nav>
+    <div class="header__aside">
+      <a class="btn" href="mailto:hello@example.com" data-bind-href="email">
+        约拍 <span class="btn__arrow" aria-hidden="true">→</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-drawer" aria-label="打开导航菜单">
+        <span class="nav-toggle__bars" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="nav-drawer" id="nav-drawer">
+  <a class="nav-drawer__link" href="index.html">首页 <span>01</span></a>
+  <a class="nav-drawer__link" href="gallery.html">画廊 <span>02</span></a>
+  <a class="nav-drawer__link" href="journal.html">拍摄手记 <span>03</span></a>
+  <a class="nav-drawer__link" href="about.html">关于 <span>04</span></a>
+</div>
+
+<main id="main">
+
+  <header class="page-head">
+    <div class="container">
+      <div class="page-head__top">
+        <p class="index-tag">02 — 全部作品</p>
+        <p class="mono-label">12 张 · 2023 — 2026</p>
+      </div>
+      <div class="grid-12" style="align-items: end">
+        <div class="page-head__main">
+          <h1 class="page-head__title reveal" style="--i:0">画廊 <em>/ Gallery</em></h1>
+        </div>
+        <div class="page-head__aside">
+          <p class="page-head__lede reveal" style="--i:1">
+            点击任意一张进入高清浏览。灯箱里能看完整画面，右侧是这一张的机身、镜头、光圈、快门与现场说明。
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+
+    <!-- 分类筛选。按钮带 aria-pressed，键盘与读屏都能感知当前状态 -->
+    <div class="filter-bar" data-filter-bar role="group" aria-label="按分类筛选作品">
+      <button class="filter" type="button" data-filter="all" aria-pressed="true">
+        全部 <span class="filter__count"></span>
+      </button>
+      <button class="filter" type="button" data-filter="portrait" aria-pressed="false">
+        人像 <span class="filter__count"></span>
+      </button>
+      <button class="filter" type="button" data-filter="landscape" aria-pressed="false">
+        风景 <span class="filter__count"></span>
+      </button>
+      <button class="filter" type="button" data-filter="street" aria-pressed="false">
+        街头 <span class="filter__count"></span>
+      </button>
+      <button class="filter" type="button" data-filter="still" aria-pressed="false">
+        静物 <span class="filter__count"></span>
+      </button>
+    </div>
+
+    <h2 class="visually-hidden">作品列表</h2>
+
+    <div class="gallery" data-gallery>
+
+      <!-- ── 街头 ─────────────────────────────────────────────────── -->
+      <article class="shot reveal" data-cat="street" style="--i:0">
+        <a class="shot__link" href="assets/images/hero-rain.jpg" data-lightbox-item
+           data-slug="hero-rain" data-title="雨夜独行" data-cat-label="街头"
+           data-caption="雨把路面变成第二块画布。等那个撑伞的人走到两块反光之间才按快门——早半秒，画面就散了。"
+           data-camera="Leica M6" data-lens="Summilux 35mm f/1.4 ASPH" data-focal="35mm"
+           data-aperture="ƒ/1.8" data-shutter="1/60s" data-iso="ISO 1600"
+           data-date="2026.03" data-place="杭州 · 湖滨">
+          <div class="shot__frame develop" data-develop data-lqip="hero-rain" style="--ar: 3 / 4">
+            <img data-src="assets/images/hero-rain.jpg"
+                 data-srcset="assets/images/hero-rain-sm.jpg 560w, assets/images/hero-rain-md.jpg 1000w, assets/images/hero-rain.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1024" height="1398" loading="lazy" decoding="async"
+                 alt="雨夜的街道，一个人撑着半透明的伞走过，湿沥青反射着远处的钠灯与一块红色霓虹">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">雨夜独行</h3>
+              <p class="shot__exif">35mm · ƒ/1.8 · 1/60s · ISO 1600</p>
+            </div>
+            <p class="shot__cat">街头</p>
+          </div>
+        </a>
+      </article>
+
+      <article class="shot reveal" data-cat="street" style="--i:1">
+        <a class="shot__link" href="assets/images/street-alley.jpg" data-lightbox-item
+           data-slug="street-alley" data-title="巷口的光" data-cat-label="街头"
+           data-caption="招牌的色温互不相同，钨丝灯偏黄、日光灯偏青。让它们同时在画面里，色彩就自己开始叙事。"
+           data-camera="Fujifilm X-Pro3" data-lens="XF 23mm f/2" data-focal="23mm"
+           data-aperture="ƒ/2" data-shutter="1/125s" data-iso="ISO 800"
+           data-date="2026.03" data-place="杭州 · 十五奎巷">
+          <div class="shot__frame develop" data-develop data-lqip="street-alley" style="--ar: 5 / 3">
+            <img data-src="assets/images/street-alley.jpg"
+                 data-srcset="assets/images/street-alley-sm.jpg 560w, assets/images/street-alley-md.jpg 1000w, assets/images/street-alley.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1536" height="932" loading="lazy" decoding="async"
+                 alt="黄昏的窄巷，成排的招牌亮着，一个行人走过时留下轻微的运动模糊">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">巷口的光</h3>
+              <p class="shot__exif">23mm · ƒ/2 · 1/125s · ISO 800</p>
+            </div>
+            <p class="shot__cat">街头</p>
+          </div>
+        </a>
+      </article>
+
+      <article class="shot reveal" data-cat="street" style="--i:2">
+        <a class="shot__link" href="assets/images/street-shadow.jpg" data-lightbox-item
+           data-slug="street-shadow" data-title="正午的影子" data-cat-label="街头"
+           data-caption="夏天中午，光圈收到 f/8 也压不住的光比。俯拍让影子成为画面的主体——人反而成了注脚。"
+           data-camera="Leica M6" data-lens="Summicron 28mm f/2" data-focal="28mm"
+           data-aperture="ƒ/8" data-shutter="1/1000s" data-iso="ISO 200"
+           data-date="2025.07" data-place="杭州 · 中山中路">
+          <div class="shot__frame develop" data-develop data-lqip="street-shadow" style="--ar: 7 / 10">
+            <img data-src="assets/images/street-shadow.jpg"
+                 data-srcset="assets/images/street-shadow-sm.jpg 560w, assets/images/street-shadow-md.jpg 1000w, assets/images/street-shadow.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1024" height="1398" loading="lazy" decoding="async"
+                 alt="俯视人行横道，行人的长影斜切过浅色路面，其余空无一人">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">正午的影子</h3>
+              <p class="shot__exif">28mm · ƒ/8 · 1/1000s · ISO 200</p>
+            </div>
+            <p class="shot__cat">街头</p>
+          </div>
+        </a>
+      </article>
+
+      <!-- ── 人像 ─────────────────────────────────────────────────── -->
+      <article class="shot reveal" data-cat="portrait" style="--i:3">
+        <a class="shot__link" href="assets/images/portrait-window.jpg" data-lightbox-item
+           data-slug="portrait-window" data-title="窗边的侧脸" data-cat-label="人像"
+           data-caption="只用一扇窗。让她把脸转开四分之三，光就顺着颧骨滑下来，其余全部交给暗部。"
+           data-camera="Mamiya RZ67" data-lens="110mm f/2.8" data-focal="110mm"
+           data-aperture="ƒ/2.8" data-shutter="1/125s" data-iso="ISO 400"
+           data-date="2026.01" data-place="工作室">
+          <div class="shot__frame develop" data-develop data-lqip="portrait-window" style="--ar: 3 / 4">
+            <img data-src="assets/images/portrait-window.jpg"
+                 data-srcset="assets/images/portrait-window-sm.jpg 560w, assets/images/portrait-window-md.jpg 1000w, assets/images/portrait-window.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1024" height="1398" loading="lazy" decoding="async"
+                 alt="窗边的年轻女性侧脸，单侧柔光勾勒出轮廓，其余部分沉在暗影里">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">窗边的侧脸</h3>
+              <p class="shot__exif">110mm · ƒ/2.8 · 1/125s · ISO 400</p>
+            </div>
+            <p class="shot__cat">人像</p>
+          </div>
+        </a>
+      </article>
+
+      <article class="shot reveal" data-cat="portrait" style="--i:4">
+        <a class="shot__link" href="assets/images/portrait-craftsman.jpg" data-lightbox-item
+           data-slug="portrait-craftsman" data-title="手艺人" data-cat-label="人像"
+           data-caption="他不太说话，我就先坐在旁边看了两个小时。等钨丝灯的热度让空气里的粉尘显形，才第一次举起相机。"
+           data-camera="Leica M6" data-lens="Summilux 50mm f/1.4" data-focal="50mm"
+           data-aperture="ƒ/1.4" data-shutter="1/80s" data-iso="ISO 800"
+           data-date="2025.11" data-place="龙泉 · 青瓷作坊">
+          <div class="shot__frame develop" data-develop data-lqip="portrait-craftsman" style="--ar: 8 / 5">
+            <img data-src="assets/images/portrait-craftsman.jpg"
+                 data-srcset="assets/images/portrait-craftsman-sm.jpg 560w, assets/images/portrait-craftsman-md.jpg 1000w, assets/images/portrait-craftsman.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1536" height="932" loading="lazy" decoding="async"
+                 alt="手艺人的双手与半张被钨丝灯照亮的脸，背景沉在暖黑色里">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">手艺人</h3>
+              <p class="shot__exif">50mm · ƒ/1.4 · 1/80s · ISO 800</p>
+            </div>
+            <p class="shot__cat">人像</p>
+          </div>
+        </a>
+      </article>
+
+      <article class="shot reveal" data-cat="portrait" style="--i:5">
+        <a class="shot__link" href="assets/images/portrait-dancer.jpg" data-lightbox-item
+           data-slug="portrait-dancer" data-title="停格" data-cat-label="人像"
+           data-caption="让她在窗前反复做一个动作，等到身体快到极限的那一帧。逆光下人物几乎只剩轮廓，但姿态本身就是全部信息。"
+           data-camera="Nikon FM2" data-lens="Nikkor 35mm f/2" data-focal="35mm"
+           data-aperture="ƒ/2.8" data-shutter="1/500s" data-iso="ISO 200"
+           data-date="2025.09" data-place="上海 · 西岸">
+          <div class="shot__frame develop" data-develop data-lqip="portrait-dancer" style="--ar: 2 / 3">
+            <img data-src="assets/images/portrait-dancer.jpg"
+                 data-srcset="assets/images/portrait-dancer-sm.jpg 560w, assets/images/portrait-dancer-md.jpg 1000w, assets/images/portrait-dancer.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1024" height="1398" loading="lazy" decoding="async"
+                 alt="舞者的剪影映在磨砂窗前，身体处于动作中途，四周留出大片空白">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">停格</h3>
+              <p class="shot__exif">35mm · ƒ/2.8 · 1/500s · ISO 200</p>
+            </div>
+            <p class="shot__cat">人像</p>
+          </div>
+        </a>
+      </article>
+
+      <article class="shot reveal" data-cat="portrait" style="--i:0">
+        <a class="shot__link" href="assets/images/self-portrait.jpg" data-lightbox-item
+           data-slug="self-portrait" data-title="自拍像" data-cat-label="人像"
+           data-caption="把灯放在身后，只留一道门框的边光。拍自己最难的是不表演——所以我把相机抱在胸前，等呼吸慢下来。"
+           data-camera="Nikon FM2" data-lens="Nikkor 50mm f/1.8" data-focal="50mm"
+           data-aperture="ƒ/2" data-shutter="1/30s" data-iso="ISO 3200"
+           data-date="2026.04" data-place="工作室">
+          <div class="shot__frame develop" data-develop data-lqip="self-portrait" style="--ar: 5 / 7">
+            <img data-src="assets/images/self-portrait.jpg"
+                 data-srcset="assets/images/self-portrait-sm.jpg 560w, assets/images/self-portrait-md.jpg 1000w, assets/images/self-portrait.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1024" height="1398" loading="lazy" decoding="async"
+                 alt="摄影师的半身像，胸口松松握着一台机械胶片相机，背后一盏暖灯勾出轮廓">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">自拍像</h3>
+              <p class="shot__exif">50mm · ƒ/2 · 1/30s · ISO 3200</p>
+            </div>
+            <p class="shot__cat">人像</p>
+          </div>
+        </a>
+      </article>
+
+      <!-- ── 风景 ─────────────────────────────────────────────────── -->
+      <article class="shot reveal" data-cat="landscape" style="--i:1">
+        <a class="shot__link" href="assets/images/land-mist.jpg" data-lightbox-item
+           data-slug="land-mist" data-title="雾中山脊" data-cat-label="风景"
+           data-caption="广角拍雾是记录，长焦拍雾是编排。200mm 把十公里外的山脊叠成一摞纸，层次就是构图本身。"
+           data-camera="Fujifilm GFX 100S" data-lens="GF 250mm f/4" data-focal="250mm"
+           data-aperture="ƒ/8" data-shutter="1/250s" data-iso="ISO 100"
+           data-date="2025.12" data-place="黄山 · 光明顶">
+          <div class="shot__frame develop" data-develop data-lqip="land-mist" style="--ar: 5 / 3">
+            <img data-src="assets/images/land-mist.jpg"
+                 data-srcset="assets/images/land-mist-sm.jpg 560w, assets/images/land-mist-md.jpg 1000w, assets/images/land-mist.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1536" height="932" loading="lazy" decoding="async"
+                 alt="层叠的山脊在晨雾中逐渐溶解，只有最近的一道还留着细节">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">雾中山脊</h3>
+              <p class="shot__exif">250mm · ƒ/8 · 1/250s · ISO 100</p>
+            </div>
+            <p class="shot__cat">风景</p>
+          </div>
+        </a>
+      </article>
+
+      <article class="shot reveal" data-cat="landscape" style="--i:2">
+        <a class="shot__link" href="assets/images/land-sea.jpg" data-lightbox-item
+           data-slug="land-sea" data-title="玄武岩与雾" data-cat-label="风景"
+           data-caption="三十秒曝光把海面抹成一团银灰，只剩石头还在原地。阴天是拍长曝最好的天气——光比足够平。"
+           data-camera="Phase One XF" data-lens="35mm f/3.5" data-focal="35mm"
+           data-aperture="ƒ/11" data-shutter="30s" data-iso="ISO 64"
+           data-date="2025.10" data-place="漳州 · 火山岛">
+          <div class="shot__frame develop" data-develop data-lqip="land-sea" style="--ar: 3 / 4">
+            <img data-src="assets/images/land-sea.jpg"
+                 data-srcset="assets/images/land-sea-sm.jpg 560w, assets/images/land-sea-md.jpg 1000w, assets/images/land-sea.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1024" height="1398" loading="lazy" decoding="async"
+                 alt="长曝下的海中玄武岩，海水被抹成平滑的银灰色雾状">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">玄武岩与雾</h3>
+              <p class="shot__exif">35mm · ƒ/11 · 30s · ISO 64</p>
+            </div>
+            <p class="shot__cat">风景</p>
+          </div>
+        </a>
+      </article>
+
+      <article class="shot reveal" data-cat="landscape" style="--i:3">
+        <a class="shot__link" href="assets/images/land-dune.jpg" data-lightbox-item
+           data-slug="land-dune" data-title="沙脊" data-cat-label="风景"
+           data-caption="日落前十二分钟，风把沙脊的棱线刮得像刀口。等这块影子再长一点，对角线就成立了。"
+           data-camera="Pentax 67II" data-lens="SMC 105mm f/2.4" data-focal="105mm"
+           data-aperture="ƒ/11" data-shutter="1/500s" data-iso="ISO 100"
+           data-date="2025.08" data-place="敦煌 · 鸣沙山">
+          <div class="shot__frame develop" data-develop data-lqip="land-dune" style="--ar: 9 / 5">
+            <img data-src="assets/images/land-dune.jpg"
+                 data-srcset="assets/images/land-dune-sm.jpg 560w, assets/images/land-dune-md.jpg 1000w, assets/images/land-dune.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1536" height="932" loading="lazy" decoding="async"
+                 alt="逆光下的沙丘棱线，受光面呈暖琥珀色，背光面沉入深影">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">沙脊</h3>
+              <p class="shot__exif">105mm · ƒ/11 · 1/500s · ISO 100</p>
+            </div>
+            <p class="shot__cat">风景</p>
+          </div>
+        </a>
+      </article>
+
+      <!-- ── 静物 ─────────────────────────────────────────────────── -->
+      <article class="shot reveal" data-cat="still" style="--i:4">
+        <a class="shot__link" href="assets/images/still-cup.jpg" data-lightbox-item
+           data-slug="still-cup" data-title="晨光里的杯子" data-cat-label="静物"
+           data-caption="早上七点，窗户只放进来一道窄光。挪了三次杯子，才让它正好落在缺口的那个位置。"
+           data-camera="Mamiya RZ67" data-lens="110mm f/2.8" data-focal="110mm"
+           data-aperture="ƒ/4" data-shutter="1/125s" data-iso="ISO 200"
+           data-date="2026.02" data-place="家中 · 餐桌">
+          <div class="shot__frame develop" data-develop data-lqip="still-cup" style="--ar: 3 / 2">
+            <img data-src="assets/images/still-cup.jpg"
+                 data-srcset="assets/images/still-cup-sm.jpg 560w, assets/images/still-cup-md.jpg 1000w, assets/images/still-cup.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1536" height="932" loading="lazy" decoding="async"
+                 alt="一只缺口陶杯和折叠的亚麻布放在旧木桌上，一道硬光斜穿而过">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">晨光里的杯子</h3>
+              <p class="shot__exif">110mm · ƒ/4 · 1/125s · ISO 200</p>
+            </div>
+            <p class="shot__cat">静物</p>
+          </div>
+        </a>
+      </article>
+
+      <article class="shot reveal" data-cat="still" style="--i:5">
+        <a class="shot__link" href="assets/images/still-branch.jpg" data-lightbox-item
+           data-slug="still-branch" data-title="枯枝" data-cat-label="静物"
+           data-caption="墙上那道影子才是主体。下午四点以后它移动得很快，我大概只有五分钟。"
+           data-camera="Mamiya RZ67" data-lens="110mm f/2.8" data-focal="110mm"
+           data-aperture="ƒ/5.6" data-shutter="1/60s" data-iso="ISO 100"
+           data-date="2025.06" data-place="工作室">
+          <div class="shot__frame develop" data-develop data-lqip="still-branch" style="--ar: 7 / 10">
+            <img data-src="assets/images/still-branch.jpg"
+                 data-srcset="assets/images/still-branch-sm.jpg 560w, assets/images/still-branch-md.jpg 1000w, assets/images/still-branch.jpg 1600w"
+                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+                 width="1024" height="1398" loading="lazy" decoding="async"
+                 alt="一个玻璃瓶里插着单支枯枝，靠着素色灰泥墙，墙上有它长长的投影">
+          </div>
+          <div class="shot__meta">
+            <div>
+              <h3 class="shot__title">枯枝</h3>
+              <p class="shot__exif">110mm · ƒ/5.6 · 1/60s · ISO 100</p>
+            </div>
+            <p class="shot__cat">静物</p>
+          </div>
+        </a>
+      </article>
+
+    </div>
+
+    <!-- 空态：理论上点不到，但状态覆盖必须写全 -->
+    <div class="gallery-empty" data-gallery-empty hidden>
+      <strong>这个分类暂时还没有作品</strong>
+      <p>换一个分类看看，或者回到「全部」。</p>
+    </div>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer__top">
+      <div>
+        <p class="footer__wordmark"><span data-bind="siteName">站点名</span><span class="footer__dot" aria-hidden="true">.</span><em>Develop</em></p>
+        <p class="mono-label" style="margin-top: var(--space-5)" data-bind="tagline">以光为墨，以银盐为纸</p>
+      </div>
+      <div class="footer__col">
+        <h3>目录</h3>
+        <ul>
+          <li><a href="index.html">首页</a></li>
+          <li><a href="gallery.html">画廊</a></li>
+          <li><a href="journal.html">拍摄手记</a></li>
+          <li><a href="about.html">关于</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h3>系列</h3>
+        <ul>
+          <li><a href="gallery.html?cat=portrait">面孔练习</a></li>
+          <li><a href="gallery.html?cat=landscape">无人的风景</a></li>
+          <li><a href="gallery.html?cat=street">夜行</a></li>
+          <li><a href="gallery.html?cat=still">静物</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h3>在别处</h3>
+        <ul data-social></ul>
+      </div>
+    </div>
+    <div class="footer__bottom">
+      <p>© 2026 <span data-bind="photographer">摄影师名</span> · 保留所有权利</p>
+      <p>本站不追踪、不使用 Cookie，也没有广告</p>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" type="button" data-to-top aria-label="回到页面顶部">
+  <span aria-hidden="true">↑</span>
+</button>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="作品查看器" aria-hidden="true">
+  <div class="lightbox__bar">
+    <p class="lightbox__counter" data-lb-counter></p>
+    <div class="lightbox__nav">
+      <button class="icon-btn" type="button" data-lb-prev aria-label="上一张">←</button>
+      <button class="icon-btn" type="button" data-lb-next aria-label="下一张">→</button>
+      <button class="icon-btn" type="button" data-lb-close aria-label="关闭查看器">✕</button>
+    </div>
+  </div>
+
+  <div class="lightbox__stage">
+    <button class="lightbox__edge lightbox__edge--prev" type="button" data-lb-prev aria-label="上一张">
+      <span aria-hidden="true">←</span>
+    </button>
+    <figure class="lightbox__figure develop" data-lqip="hero-rain">
+      <img class="lightbox__img" alt="">
+    </figure>
+    <button class="lightbox__edge lightbox__edge--next" type="button" data-lb-next aria-label="下一张">
+      <span aria-hidden="true">→</span>
+    </button>
+  </div>
+
+  <aside class="lightbox__meta">
+    <p class="mono-label" data-lb-cat></p>
+    <h2 class="lightbox__title" data-lb-title></h2>
+    <p class="lightbox__caption" data-lb-caption></p>
+    <dl class="exif-list" data-lb-exif></dl>
+  </aside>
+</div>
+
+<script src="scripts/site.config.js"></script>
+<script src="scripts/main.js"></script>
+</body>
+</html>

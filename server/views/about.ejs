@@ -1,0 +1,112 @@
+<%- include('partials/head', { current: 'about' }) %>
+
+<main id="main">
+
+  <header class="page-head">
+    <div class="container">
+      <div class="page-head__top">
+        <p class="index-tag">04 — 自述</p>
+        <p class="mono-label"><%= s.city %></p>
+      </div>
+      <div class="grid-12" style="align-items: end">
+        <div class="page-head__main">
+          <h1 class="page-head__title reveal" style="--i:0"><%= s.photographer %> <em>/ About</em></h1>
+        </div>
+        <div class="page-head__aside">
+          <p class="page-head__lede reveal" style="--i:1">
+            拍照片的人，也修自己的底片、扫自己的负片。这里写清楚我是谁、用什么拍、以及为什么这么拍。
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="container section" style="padding-top: var(--space-7)">
+    <div class="about-layout">
+
+      <!-- 粘性肖像：滚动长文时它一直在，像画廊里一直看着你的那张照片 -->
+      <aside class="about-portrait reveal" style="--i:0">
+        <% if (portrait) { %>
+        <div class="about-portrait__frame develop" data-develop data-lqip="<%= portrait.slug %>">
+          <img data-src="<%= portrait.src %>" data-srcset="<%= portrait.srcset %>"
+               sizes="(max-width: 900px) 92vw, 36vw"
+               width="<%= portrait.width %>" height="<%= portrait.height %>"
+               loading="lazy" decoding="async" alt="<%= portrait.altText %>">
+          <!-- 无 JS 兜底 -->
+          <noscript><img src="<%= portrait.src %>" srcset="<%= portrait.srcset %>"
+               sizes="(max-width: 900px) 92vw, 36vw"
+               width="<%= portrait.width %>" height="<%= portrait.height %>"
+               decoding="async" alt="<%= portrait.altText %>"></noscript>
+        </div>
+        <% } %>
+        <p class="about-portrait__sig"><%= s.tagline %></p>
+        <% if (portrait) { %>
+        <dl class="exif-list" style="margin-top: var(--space-5); border-top: 0; padding-top: 0">
+          <% [['相机', portrait.camera], ['镜头', portrait.lens], ['焦段', portrait.focal],
+              ['光圈', portrait.aperture], ['快门', portrait.shutter]].filter(([, v]) => v).forEach(([k, v]) => { %>
+          <dt><%= k %></dt><dd><%= v %></dd>
+          <% }) %>
+        </dl>
+        <% } %>
+      </aside>
+
+      <div>
+        <div class="prose"><%- h.markdown(s.about_body) %></div>
+
+        <!-- ── 器材 ─────────────────────────────────────────────── -->
+        <% if (gear.length) { %>
+        <section style="margin-top: var(--space-9)" aria-labelledby="gear-title">
+          <p class="index-tag">器材</p>
+          <h2 id="gear-title" style="margin-top: var(--space-4); font-size: var(--fs-2xl)">常用的那些机器</h2>
+          <p style="color: var(--color-muted); margin-top: var(--space-4); font-size: var(--fs-sm); max-width: 52ch">
+            列出的都是真的在用的，没有摆拍的。器材本身不产生照片，但顺手与否会决定你愿不愿意把它带出门。
+          </p>
+
+          <table class="spec-table" style="margin-top: var(--space-6)">
+            <caption>机身与镜头 · <%= year %> 年现状</caption>
+            <tbody>
+              <% gear.forEach((g) => { %>
+              <tr><th scope="row"><%= g.role %></th><td><%= g.detail %></td></tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </section>
+        <% } %>
+
+        <!-- ── 履历 ─────────────────────────────────────────────── -->
+        <% if (milestones.length) { %>
+        <section style="margin-top: var(--space-9)" aria-labelledby="cv-title">
+          <p class="index-tag">履历</p>
+          <h2 id="cv-title" style="margin-top: var(--space-4); font-size: var(--fs-2xl)">做过的一些事</h2>
+
+          <div class="timeline" style="margin-top: var(--space-6)">
+            <% milestones.forEach((m) => { %>
+            <div class="timeline__row">
+              <p class="timeline__year"><%= m.year %></p>
+              <p class="timeline__what"><b><%= m.title %></b><%= m.detail %></p>
+            </div>
+            <% }) %>
+          </div>
+        </section>
+        <% } %>
+
+        <!-- ── 联系 ─────────────────────────────────────────────── -->
+        <section style="margin-top: var(--space-9)" aria-labelledby="contact-title">
+          <div class="section-head">
+            <div>
+              <p class="index-tag">联系</p>
+              <h2 class="section-head__title" id="contact-title" style="margin-top: var(--space-4)">想拍点什么？</h2>
+            </div>
+          </div>
+          <p style="color: var(--color-text-dim); max-width: 48ch">
+            接人像委托和长期纪录项目。来信请简单说说你想拍什么、大概什么时候、以及这件事对你意味着什么——我回得慢，但会认真回。
+          </p>
+          <p style="margin-top: var(--space-6)">
+            <a class="btn btn--accent" href="mailto:<%= s.email %>">发邮件 <span class="btn__arrow" aria-hidden="true">→</span></a>
+          </p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+<%- include('partials/foot') %>

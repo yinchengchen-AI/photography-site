@@ -1,0 +1,83 @@
+<%- include('partials/head', { current: 'journal' }) %>
+
+<main id="main">
+
+  <header class="page-head">
+    <div class="container">
+      <div class="page-head__top">
+        <p class="index-tag">03 — 拍摄手记</p>
+        <p class="mono-label"><%= posts.length %> 篇 · 持续更新</p>
+      </div>
+      <div class="grid-12" style="align-items: end">
+        <div class="page-head__main">
+          <h1 class="page-head__title reveal" style="--i:0">手记 <em>/ Notes</em></h1>
+        </div>
+        <div class="page-head__aside">
+          <p class="page-head__lede reveal" style="--i:1">
+            写清楚每一张是怎么来的：当时的判断、改过的参数、以及事后觉得做错的地方。技巧和故事混在一起写，因为现场本来就不分家。
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="container" style="padding-top: var(--space-7)">
+
+    <% if (feature) { %>
+    <article class="feature-post">
+      <a class="feature-post__link" href="/journal/<%= feature.slug %>">
+        <% if (feature.cover) { %>
+        <div class="feature-post__frame develop" data-develop data-lqip="<%= feature.cover.slug %>">
+          <img data-src="<%= feature.cover.src %>" data-srcset="<%= feature.cover.srcset %>"
+               sizes="(max-width: 900px) 92vw, 56vw"
+               width="<%= feature.cover.width %>" height="<%= feature.cover.height %>"
+               loading="lazy" decoding="async" alt="<%= feature.cover.altText %>">
+          <!-- 无 JS 兜底 -->
+          <noscript><img src="<%= feature.cover.src %>" srcset="<%= feature.cover.srcset %>"
+               sizes="(max-width: 900px) 92vw, 56vw"
+               width="<%= feature.cover.width %>" height="<%= feature.cover.height %>"
+               decoding="async" alt="<%= feature.cover.altText %>"></noscript>
+        </div>
+        <% } %>
+      </a>
+
+      <div>
+        <p class="index-tag">头条<% if (feature.category) { %> · <%= feature.category %><% } %></p>
+        <h2 class="feature-post__title">
+          <a class="link-sweep" href="/journal/<%= feature.slug %>"><%= feature.title %></a>
+        </h2>
+        <p class="feature-post__desc"><%= feature.standfirst %></p>
+        <p class="mono-label" style="margin-top: var(--space-6)">
+          <%= h.fmtDate(feature.publishedAt || feature.createdAt) %><% if (feature.readingTime) { %> · 约 <%= feature.readingTime %> 分钟<% } %>
+        </p>
+      </div>
+    </article>
+    <% } %>
+
+    <h2 class="visually-hidden">全部手记</h2>
+
+    <div class="journal-list">
+      <% rest.forEach((p, i) => { %>
+      <article class="post-row reveal" style="--i:<%= i % 6 %>">
+        <p class="post-row__no"><%= String(i + (feature ? 2 : 1)).padStart(2, '0') %></p>
+        <p class="post-row__date"><%= h.fmtDate(p.publishedAt || p.createdAt) %></p>
+        <div>
+          <h3 class="post-row__title"><a class="link-sweep" href="/journal/<%= p.slug %>"><%= p.title %></a></h3>
+          <p class="post-row__desc"><%= p.standfirst %></p>
+        </div>
+        <p class="note__tags">
+          <% (p.category ? [p.category] : []).concat(p.tags).slice(0, 3).forEach((t) => { %><span><%= t %></span><% }) %>
+        </p>
+      </article>
+      <% }) %>
+    </div>
+
+    <% if (posts.length === 0) { %>
+    <div class="gallery-empty">
+      <strong>还没有公开的手记</strong>
+      <p>在后台写第一篇，发布后就会出现在这里。</p>
+    </div>
+    <% } %>
+  </div>
+
+<%- include('partials/foot') %>

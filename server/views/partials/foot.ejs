@@ -1,0 +1,95 @@
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer__top">
+      <div>
+        <p class="footer__wordmark"><span><%= s.site_name %></span><span class="footer__dot" aria-hidden="true">.</span><em>Develop</em></p>
+        <p class="mono-label" style="margin-top: var(--space-5)"><%= s.tagline %></p>
+      </div>
+
+      <div class="footer__col">
+        <h3>目录</h3>
+        <ul>
+          <li><a href="/">首页</a></li>
+          <li><a href="/gallery">画廊</a></li>
+          <li><a href="/journal">拍摄手记</a></li>
+          <li><a href="/about">关于</a></li>
+        </ul>
+      </div>
+
+      <div class="footer__col">
+        <h3>系列</h3>
+        <ul>
+          <% albums.forEach((a) => { %>
+          <li><a href="/gallery?cat=<%= a.slug %>"><%= a.name %></a></li>
+          <% }) %>
+        </ul>
+      </div>
+
+      <div class="footer__col">
+        <h3>在别处</h3>
+        <ul>
+          <% s.social.forEach((item) => { %>
+          <li>
+            <% if (item.href && item.href !== '#') { %>
+            <a class="link-sweep" href="<%= item.href %>" rel="noopener noreferrer" target="_blank"><%= item.label %></a>
+            <% } else { %>
+            <a class="link-sweep" href="#" aria-disabled="true" tabindex="-1" title="待填写链接"><%= item.label %></a>
+            <% } %>
+          </li>
+          <% }) %>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer__bottom">
+      <p>© <%= year %> <span><%= s.photographer %></span> · 保留所有权利</p>
+      <p>
+        <% if (s.icp_record) { %>
+        <a href="https://beian.miit.gov.cn/" rel="noopener noreferrer" target="_blank"><%= s.icp_record %></a>
+        <% } else { %>
+        <%= s.footer_note %>
+        <% } %>
+      </p>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" type="button" data-to-top aria-label="回到页面顶部">
+  <span aria-hidden="true">↑</span>
+</button>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="作品查看器" aria-hidden="true">
+  <div class="lightbox__bar">
+    <p class="lightbox__counter" data-lb-counter></p>
+    <div class="lightbox__nav">
+      <button class="icon-btn" type="button" data-lb-prev aria-label="上一张">←</button>
+      <button class="icon-btn" type="button" data-lb-next aria-label="下一张">→</button>
+      <button class="icon-btn" type="button" data-lb-close aria-label="关闭查看器">✕</button>
+    </div>
+  </div>
+
+  <div class="lightbox__stage">
+    <button class="lightbox__edge lightbox__edge--prev" type="button" data-lb-prev aria-label="上一张">
+      <span aria-hidden="true">←</span>
+    </button>
+    <figure class="lightbox__figure develop" data-lqip="">
+      <img class="lightbox__img" alt="">
+    </figure>
+    <button class="lightbox__edge lightbox__edge--next" type="button" data-lb-next aria-label="下一张">
+      <span aria-hidden="true">→</span>
+    </button>
+  </div>
+
+  <aside class="lightbox__meta">
+    <p class="mono-label" data-lb-cat></p>
+    <h2 class="lightbox__title" data-lb-title></h2>
+    <p class="lightbox__caption" data-lb-caption></p>
+    <dl class="exif-list" data-lb-exif></dl>
+  </aside>
+</div>
+
+<script src="/scripts/main.js"></script>
+</body>
+</html>

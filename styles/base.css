@@ -1,0 +1,434 @@
+/* ==========================================================================
+   base.css —— 重置、排版基线、氛围层、通用动效
+   ========================================================================== */
+
+/* 字体样式表由 HTML 显式 <link> 引入（assets/fonts/fonts.css）。
+   刻意不用 @import —— 那会多出一轮串行请求，拖慢首屏字体。 */
+
+/* ── 重置 ─────────────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+}
+
+/* hidden 属性必须压得住组件自己的 display。
+   浏览器默认样式里 [hidden]{display:none} 的优先级极低，
+   任何作者样式里的 display:grid/flex 都会把它盖掉 ——
+   结果就是空态、抽屉之类设了 hidden 却照样显示、照样挡住点击。 */
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  /* 顶栏是 fixed 的，锚点跳转要留出高度，否则标题会被压住 */
+  scroll-padding-top: 96px;
+}
+
+body {
+  min-height: 100dvh;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--fs-base);
+  font-weight: 400;
+  line-height: var(--lh-body);
+  letter-spacing: 0.012em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+img,
+picture,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* 数字等宽对齐：EXIF、日期、编号、计数器全靠它 */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 排版基线 ─────────────────────────────────────────────────────────── */
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: var(--lh-snug);
+  letter-spacing: var(--ls-tight);
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--fs-3xl);
+}
+h2 {
+  font-size: var(--fs-2xl);
+}
+h3 {
+  font-size: var(--fs-lg);
+}
+h4 {
+  font-size: var(--fs-md);
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* 正文段落默认行长控制在 45–75 字符；中文 28–40 字 */
+.prose p + p {
+  margin-top: 1.15em;
+}
+
+/* ── 可访问性 ─────────────────────────────────────────────────────────── */
+
+/* 跳转到主内容：键盘用户按 Tab 第一下就该看到 */
+.skip-link {
+  position: fixed;
+  top: var(--space-4);
+  left: var(--space-4);
+  z-index: var(--z-skip);
+  padding: var(--space-3) var(--space-5);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  border-radius: var(--radius-sm);
+  transform: translateY(calc(-100% - var(--space-5)));
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* 焦点圈：2px 描边 + 2px 偏移，在暗底上用相纸白，绝不用默认蓝 */
+:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* 深色底上的表单/按钮焦点改用安全灯红，避免和文字抢层级 */
+.on-media :focus-visible {
+  outline-color: var(--color-accent);
+}
+
+::selection {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* 滚动条：融进暗房，不跳出来 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  border: 3px solid var(--color-bg);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted);
+}
+
+/* 仅供屏幕阅读器 */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── 氛围层 ───────────────────────────────────────────────────────────
+   两层叠加：渐变网格给空间纵深，噪点给胶片质感。
+   摄影站最怕「纯色平铺背景」——照片会像贴纸一样浮在上面。              */
+
+.atmosphere::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-atmosphere);
+  pointer-events: none;
+  background:
+    radial-gradient(58rem 42rem at 8% -6%, rgba(232, 64, 31, 0.18), transparent 62%),
+    radial-gradient(52rem 44rem at 102% 4%, rgba(120, 116, 140, 0.14), transparent 58%),
+    radial-gradient(70rem 50rem at 50% 118%, rgba(232, 64, 31, 0.09), transparent 66%);
+}
+
+/* 颗粒层压在内容之上，让整站（含照片）统一带上胶片颗粒。
+   opacity 刻意压到 4% —— 看得见质感，看不见噪点。 */
+.atmosphere::after {
+  content: "";
+  position: fixed;
+  inset: -50%;
+  z-index: 300;
+  pointer-events: none;
+  opacity: 0.042;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+/* ── 「显影」动效 · 全站记忆点 ────────────────────────────────────────
+   每张照片入场时从「过曝 + 模糊 + 低饱和」逐步收敛到正常，
+   模拟相纸在显影液里影像慢慢浮出来的过程。这是一次性的叙事动作，
+   不做成循环装饰。                                                     */
+
+.develop {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-raised);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  isolation: isolate;
+}
+
+.develop > img,
+/* noscript 兜底图与懒加载图共用同一套填充规则。
+   懒加载图的 src 由脚本补上，无 JS 时它永远空白，所以模板里另放一份
+   直写 src 的 <noscript><img> —— 只在无 JS 时才渲染，不会重复加载。 */
+.develop > noscript > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 初始隐藏态只挂在 .js 下：万一脚本加载失败，照片必须照常可见，
+   绝不能出现「整站图片全空」的最坏情况。 */
+.js .develop > img {
+  opacity: 0;
+  filter: blur(22px) brightness(1.75) saturate(0.25) contrast(0.8);
+  transform: scale(1.05);
+  transition:
+    opacity var(--dur-develop) var(--ease-out),
+    filter var(--dur-develop) var(--ease-out),
+    transform 1900ms var(--ease-out);
+}
+
+.js .develop.is-developed > img {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+/* 显影时有一道安全灯红光扫过画面 —— 像暗房里移动的灯 */
+.develop::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 46%;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(232, 64, 31, 0.3) 62%,
+    rgba(255, 120, 80, 0.85) 100%
+  );
+}
+
+.develop.is-developing::after {
+  animation: safelight-sweep var(--dur-develop) var(--ease-in-out) forwards;
+}
+
+@keyframes safelight-sweep {
+  0% {
+    transform: translateY(-105%);
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.85;
+  }
+  78% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(232%);
+    opacity: 0;
+  }
+}
+
+/* ── 入场序列 · 全站统一的一次编排 ──────────────────────────────────
+   用 --i 序号控制错峰，间隔 90ms；比给每个子元素手写 transition-delay
+   更好维护，改一个变量就能重排整个入场节奏。                            */
+
+.js .reveal {
+  opacity: 0;
+  transform: translateY(28px);
+}
+
+.js .reveal.is-in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-slow) var(--ease-out),
+    transform var(--dur-slow) var(--ease-out);
+  transition-delay: calc(var(--i, 0) * var(--stagger));
+}
+
+/* 画面主体用「遮罩上滑」替代淡入，更有印刷品的味道 */
+.js .reveal-veil {
+  clip-path: inset(0 0 100% 0);
+}
+
+.js .reveal-veil.is-in {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 900ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * var(--stagger));
+}
+
+/* ── 布局原语 ─────────────────────────────────────────────────────────── */
+.container {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* 12 栏编辑网格 —— 全站所有非对称构成都建立在它上面 */
+.grid-12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--space-5);
+}
+
+.section {
+  padding-block: var(--section-y);
+  position: relative;
+}
+
+.hairline {
+  border: 0;
+  border-top: 1px solid var(--color-line);
+}
+
+/* 等宽小字：全大写 + 宽字距，像底片边缘的编码 */
+.mono-label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 编号前缀：安全灯红的一个像素宽标记 + 等宽数字 */
+.index-tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.index-tag::before {
+  content: "";
+  width: 14px;
+  height: 1px;
+  background: var(--color-accent);
+  transform: translateY(-4px);
+  flex: none;
+}
+
+/* ── 降级：所有动效一次性关掉 ─────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  /* 选择器要带上 .js，否则特异性低于上面的初始隐藏态，压不住 */
+  .js .reveal,
+  .js .reveal-veil {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
+
+  .js .develop > img {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition: none;
+  }
+
+  .develop::after {
+    display: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

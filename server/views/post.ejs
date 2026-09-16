@@ -1,0 +1,98 @@
+<%- include('partials/head', { current: 'journal', ogType: 'article' }) %>
+
+<main id="main">
+
+  <article>
+    <header class="post-head">
+      <div class="container">
+        <div class="post-head__meta">
+          <p class="mono-label"><a class="link-sweep" href="/journal">← 拍摄手记</a></p>
+          <p class="mono-label"><%= h.fmtDate(post.publishedAt || post.createdAt) %></p>
+          <% if (post.category) { %><p class="mono-label"><%= post.category %></p><% } %>
+          <% if (post.readingTime) { %><p class="mono-label">约 <%= post.readingTime %> 分钟</p><% } %>
+        </div>
+
+        <h1 class="post-head__title reveal" style="--i:0"><%= post.title %></h1>
+
+        <% if (post.standfirst) { %>
+        <p class="post-head__standfirst reveal" style="--i:1"><%= post.standfirst %></p>
+        <% } %>
+      </div>
+
+      <% if (cover) { %>
+      <div class="container">
+        <figure class="post-hero develop" data-develop data-lqip="<%= cover.slug %>">
+          <img data-src="<%= cover.src %>" data-srcset="<%= cover.srcset %>"
+               sizes="(max-width: 900px) 92vw, 88vw"
+               width="<%= cover.width %>" height="<%= cover.height %>"
+               loading="lazy" decoding="async" alt="<%= cover.altText %>">
+          <!-- 无 JS 兜底 -->
+          <noscript><img src="<%= cover.src %>" srcset="<%= cover.srcset %>"
+               sizes="(max-width: 900px) 92vw, 88vw"
+               width="<%= cover.width %>" height="<%= cover.height %>"
+               decoding="async" alt="<%= cover.altText %>"></noscript>
+        </figure>
+      </div>
+      <% } %>
+    </header>
+
+    <div class="container">
+      <div class="post-layout">
+
+        <div class="prose"><%- h.markdown(post.bodyMd) %></div>
+
+        <!-- 粘性侧栏：本文涉及的照片参数与速查清单 -->
+        <aside class="post-aside">
+          <p class="index-tag">速查</p>
+
+          <% if (cover) { %>
+          <dl class="exif-list" style="margin-top: var(--space-5)">
+            <% [['机身', cover.camera], ['镜头', cover.lens], ['焦距', cover.focal],
+                ['光圈', cover.aperture], ['快门', cover.shutter], ['ISO', cover.iso],
+                ['拍摄地', cover.place]].filter(([, v]) => v).forEach(([k, v]) => { %>
+            <dt><%= k %></dt><dd><%= v %></dd>
+            <% }) %>
+          </dl>
+          <% } %>
+
+          <% if (post.tags.length) { %>
+          <p class="mono-label" style="margin-top: var(--space-7)">标签</p>
+          <p class="note__tags" style="margin-top: var(--space-4); flex-wrap: wrap">
+            <% post.tags.forEach((t) => { %><span><%= t %></span><% }) %>
+          </p>
+          <% } %>
+
+          <p style="margin-top: var(--space-7)">
+            <a class="btn" href="/gallery<% if (cover && cover.albumSlug) { %>?cat=<%= cover.albumSlug %><% } %>">
+              看更多作品 <span class="btn__arrow" aria-hidden="true">→</span>
+            </a>
+          </p>
+        </aside>
+      </div>
+
+      <nav class="post-nav" aria-label="文章导航">
+        <div class="post-nav__item">
+          <p class="mono-label">上一篇</p>
+          <p class="post-nav__title">
+            <% if (neighbours.prev) { %>
+            <a class="link-sweep" href="/journal/<%= neighbours.prev.slug %>"><%= neighbours.prev.title %></a>
+            <% } else { %>
+            <span style="color: var(--color-muted)">已经是最新一篇</span>
+            <% } %>
+          </p>
+        </div>
+        <div class="post-nav__item post-nav__item--next">
+          <p class="mono-label">下一篇</p>
+          <p class="post-nav__title">
+            <% if (neighbours.next) { %>
+            <a class="link-sweep" href="/journal/<%= neighbours.next.slug %>"><%= neighbours.next.title %></a>
+            <% } else { %>
+            <span style="color: var(--color-muted)">已经是最后一篇</span>
+            <% } %>
+          </p>
+        </div>
+      </nav>
+    </div>
+  </article>
+
+<%- include('partials/foot') %>

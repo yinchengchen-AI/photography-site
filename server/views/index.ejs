@@ -1,0 +1,202 @@
+<%- include('partials/head', { current: 'index' }) %>
+
+<main id="main">
+
+  <!-- ══ 首屏 ════════════════════════════════════════════════════════
+       构成：巨字通栏 → 第 2 行左文右图，照片冲出容器右边缘。
+       照片高度写死而不用 aspect-ratio —— 竖构图按比例撑开会把文案顶出首屏。 -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container">
+      <div class="hero__topline">
+        <p class="mono-label">Index 001 — Selected Works</p>
+        <p class="mono-label"><%= s.location_label %> · 胶片与数码并存</p>
+      </div>
+
+      <div class="grid-12">
+        <h1 class="hero__display reveal" id="hero-title" style="--i:0">
+          显影
+          <span class="hero__display-lat">Develop</span>
+        </h1>
+
+        <% if (hero) { %>
+        <figure class="hero__media develop" data-develop data-lqip="<%= hero.slug %>" style="--i:1">
+          <img src="<%= hero.src %>" srcset="<%= hero.srcMd %> 1000w, <%= hero.src %> 1600w"
+               sizes="(max-width: 900px) 100vw, 55vw"
+               width="<%= hero.width %>" height="<%= hero.height %>"
+               fetchpriority="high" decoding="async"
+               alt="<%= hero.altText %>">
+          <figcaption class="hero__media-caption mono-label"><%= hero.exifLine %></figcaption>
+        </figure>
+        <% } %>
+
+        <div class="hero__copy reveal" style="--i:2">
+          <p><%= s.about_intro || '我把相机当作一支不会说谎的笔。这里放的，是过去三年里真正让我停下来的那些瞬间——多数没有戏剧性，只是光刚好落对了地方。' %></p>
+          <div class="hero__actions">
+            <a class="btn btn--accent" href="/gallery">进入画廊 <span class="btn__arrow" aria-hidden="true">→</span></a>
+            <a class="btn" href="/journal">读拍摄手记</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="scroll-cue" aria-hidden="true">Scroll <i></i></p>
+  </section>
+
+  <!-- ══ 底片编码条 ══════════════════════════════════════════════════ -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee__track">
+      <% marquee.forEach((item) => { %>
+      <span class="marquee__item"><b><%= item.label %></b><span class="marquee__dot"></span><%= item.text %></span>
+      <% }) %>
+    </div>
+  </div>
+
+  <!-- ══ 宣言 ════════════════════════════════════════════════════════ -->
+  <section class="section" aria-labelledby="manifesto-title">
+    <div class="container">
+      <h2 class="visually-hidden" id="manifesto-title">创作自述</h2>
+      <div class="grid-12">
+        <p class="manifesto__quote reveal-veil" style="--i:0"><%= manifesto %></p>
+        <div class="manifesto__aside reveal" style="--i:1">
+          <p class="mono-label">关于我</p>
+          <p style="margin-top: var(--space-4)">
+            我是<span><%= s.photographer %></span>，现居<span><%= s.city %></span>。
+            拍人像，也拍没有人的地方；一半时间用胶片，一半时间用数码。
+            这里除了作品，还写我怎么做决定、怎么犯错。
+          </p>
+          <p style="margin-top: var(--space-5)">
+            <a class="link-sweep" href="/about">完整自述 →</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 长期系列 ════════════════════════════════════════════════════ -->
+  <% if (series.length) { %>
+  <section class="section" aria-labelledby="series-title" style="padding-top:0">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <p class="index-tag">01 — 系列</p>
+          <h2 class="section-head__title" id="series-title" style="margin-top: var(--space-4)">
+            长期项目 / <em>Series</em>
+          </h2>
+        </div>
+        <a class="btn" href="/gallery">全部 <%= totalPublished %> 张作品 <span class="btn__arrow" aria-hidden="true">→</span></a>
+      </div>
+
+      <div class="series-grid">
+        <% series.forEach((item, i) => { const a = item.album; const cover = item.cover; %>
+        <article class="series-card reveal" style="--i:<%= i %>">
+          <a class="series-card__link" href="/gallery?cat=<%= a.slug %>">
+            <% if (cover) { %>
+            <div class="series-card__frame develop" data-develop data-lqip="<%= cover.slug %>">
+              <span class="series-card__no"><%= a.seriesNo || ('Series 0' + (i + 1)) %></span>
+              <img data-src="<%= cover.src %>" data-srcset="<%= cover.srcset %>"
+                   sizes="(max-width: 900px) 100vw, 31vw"
+                   width="<%= cover.width %>" height="<%= cover.height %>"
+                   loading="lazy" decoding="async" alt="<%= cover.altText %>">
+              <!-- 无 JS 兜底：直写 src，只在脚本不可用时渲染，不会重复加载 -->
+              <noscript><img src="<%= cover.src %>" srcset="<%= cover.srcset %>"
+                   sizes="(max-width: 900px) 100vw, 31vw"
+                   width="<%= cover.width %>" height="<%= cover.height %>"
+                   decoding="async" alt="<%= cover.altText %>"></noscript>
+            </div>
+            <% } %>
+            <div class="series-card__body">
+              <p class="mono-label"><%= a.nameEn || a.name %> · <%= a.photoCount %> 张</p>
+              <h3 class="series-card__title"><%= a.name %></h3>
+              <p class="series-card__desc"><%= a.description %></p>
+              <p class="series-card__stats">
+                <% if (a.period) { %><span><%= a.period %></span><% } %>
+                <% if (a.note) { %><span><%= a.note %></span><% } %>
+              </p>
+            </div>
+          </a>
+        </article>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+
+  <!-- ══ 最新冲洗 · 横向胶片条 ═══════════════════════════════════════ -->
+  <% if (featured.length) { %>
+  <section class="section" aria-labelledby="recent-title" style="padding-top:0">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <p class="index-tag">02 — 近期</p>
+          <h2 class="section-head__title" id="recent-title" style="margin-top: var(--space-4)">
+            最新冲洗 / <em>Recent</em>
+          </h2>
+        </div>
+        <p class="strip__hint">横向拖动 <span aria-hidden="true">↔</span></p>
+      </div>
+    </div>
+
+    <div class="container">
+      <div class="strip">
+        <% featured.forEach((p) => { %>
+        <article class="strip__item">
+          <a class="strip__item-link" href="/gallery?cat=<%= p.albumSlug %>" data-lightbox-item
+             data-slug="<%= p.slug %>" data-title="<%= p.title %>"
+             data-cat="<%= p.albumSlug %>" data-cat-label="<%= p.albumName %>"
+             data-caption="<%= p.caption %>"
+             data-camera="<%= p.camera %>" data-lens="<%= p.lens %>" data-focal="<%= p.focal %>"
+             data-aperture="<%= p.aperture %>" data-shutter="<%= p.shutter %>" data-iso="<%= p.iso %>"
+             data-date="<%= p.shotDate %>" data-place="<%= p.place %>">
+            <div class="strip__frame develop" data-develop data-lqip="<%= p.slug %>" style="--ar: <%= p.ar %>">
+              <img data-src="<%= p.src %>" data-srcset="<%= p.srcset %>"
+                   sizes="(max-width: 900px) 70vw, 26vw"
+                   width="<%= p.width %>" height="<%= p.height %>"
+                   loading="lazy" decoding="async" alt="<%= p.altText %>">
+              <!-- 无 JS 兜底 -->
+              <noscript><img src="<%= p.src %>" srcset="<%= p.srcset %>"
+                   sizes="(max-width: 900px) 70vw, 26vw"
+                   width="<%= p.width %>" height="<%= p.height %>"
+                   decoding="async" alt="<%= p.altText %>"></noscript>
+            </div>
+            <p class="strip__meta"><span><%= p.title %></span><span><%= p.aperture %> · <%= p.shutter %></span></p>
+          </a>
+        </article>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+
+  <!-- ══ 拍摄手记 ════════════════════════════════════════════════════ -->
+  <% if (notes.length) { %>
+  <section class="section" aria-labelledby="notes-title" style="padding-top:0">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <p class="index-tag">03 — 手记</p>
+          <h2 class="section-head__title" id="notes-title" style="margin-top: var(--space-4)">
+            怎么拍的 / <em>Notes</em>
+          </h2>
+        </div>
+        <a class="btn" href="/journal">全部手记</a>
+      </div>
+
+      <div class="journal-list">
+        <% notes.forEach((n) => { %>
+        <a class="note" href="/journal/<%= n.slug %>">
+          <span class="note__date"><%= h.fmtDate(n.publishedAt || n.createdAt) %></span>
+          <span>
+            <span class="note__title"><%= n.title %></span>
+            <span class="note__desc"><%= n.standfirst %></span>
+          </span>
+          <span class="note__tags">
+            <% (n.category ? [n.category] : []).concat(n.tags).slice(0, 3).forEach((t) => { %><span><%= t %></span><% }) %>
+          </span>
+        </a>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+
+<%- include('partials/foot') %>

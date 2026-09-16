@@ -1,0 +1,25 @@
+{
+  "name": "photography-cms",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "摄影个人站的后端管理后台：照片 / 相册 / 手记的内容管理，含管理员鉴权与图片自动处理",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/index.js",
+    "migrate": "node --disable-warning=ExperimentalWarning src/db/migrate.js",
+    "seed": "node --disable-warning=ExperimentalWarning src/db/seed.js",
+    "create-admin": "node --disable-warning=ExperimentalWarning src/db/create-admin.js",
+    "regen": "node --disable-warning=ExperimentalWarning src/db/regenerate.js"
+  },
+  "dependencies": {
+    "ejs": "^3.1.10",
+    "exif-reader": "^2.0.3",
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
+    "sharp": "^0.35.4"
+  }
+}

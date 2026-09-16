@@ -1,0 +1,122 @@
+/* ==========================================================================
+   tokens.css —— 设计令牌层
+   方向：暗房 × 杂志编辑（Darkroom Editorial）
+   全站唯一色彩来源。组件里禁止出现硬编码色值、字号、间距。
+   ========================================================================== */
+
+:root {
+  /* ── 表面：暖调近黑，模拟暗房与画廊的观展环境光 ─────────────────────────
+     刻意避开纯黑 #000：纯黑会让照片边缘「浮」起来，暖调近黑能把影像
+     压回画面里，也让暖白文字不刺眼。                                     */
+  --color-bg: #0b0a09;          /* 页面底色 · 暗房 */
+  --color-surface: #121110;     /* 次级表面 · 顶栏、页脚 */
+  --color-raised: #1a1816;      /* 抬升表面 · 卡片、输入框 */
+  --color-overlay: #000000;     /* 灯箱遮罩基底（配合透明度使用） */
+
+  /* ── 文字：相纸白，不是 #fff ───────────────────────────────────────── */
+  --color-text: #f2ece2;        /* 正文与标题 · 对比度 15.9:1 */
+  --color-text-dim: #b9b1a5;    /* 次级文字 · 对比度 9.0:1 */
+  --color-muted: #8a8378;       /* 元数据、注释 · 对比度 5.2:1（过 WCAG AA） */
+
+  /* ── 线：发丝规则线，编辑版面的骨架 ──────────────────────────────── */
+  --color-line: rgba(242, 236, 226, 0.10);
+  --color-line-strong: rgba(242, 236, 226, 0.24);
+
+  /* ── 强调色：暗房安全灯红 · 对比度 4.9:1 ──────────────────────────────
+     全站只用这一个强调色，按 60/30/10 分配，只出现在关键动作与当前态上。
+     这个红不是装饰，是叙事：暗房里，红灯亮着，影像才显出来。             */
+  --color-accent: #e8401f;
+  --color-accent-hover: #ff5c37;
+  --color-accent-wash: rgba(232, 64, 31, 0.14);
+
+  /* ── 字体 ────────────────────────────────────────────────────────────
+     拉丁字自托管（assets/fonts），中文字依赖系统栈：
+     中文 webfont 动辄 1MB+，而 PingFang SC / HarmonyOS Sans /
+     微软雅黑 在各端都是优质字体，本地加载零成本、零闪烁。                */
+  --font-display: "Bodoni Moda", "Songti SC", "STSong", "Source Han Serif SC",
+    "Noto Serif CJK SC", "SimSun", serif;
+  --font-body: "IBM Plex Sans", "PingFang SC", "HarmonyOS Sans SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+  --font-mono: "IBM Plex Mono", "SF Mono", "PingFang SC", "Microsoft YaHei", monospace;
+
+  /* ── 字阶：1.25 模块比例 ─────────────────────────────────────────── */
+  --fs-2xs: 0.6875rem;  /* 11px · 编号、角标 */
+  --fs-xs: 0.75rem;     /* 12px · 元数据 */
+  --fs-sm: 0.8125rem;   /* 13px · 标签 */
+  --fs-base: 1rem;      /* 16px · 正文 */
+  --fs-md: 1.125rem;    /* 18px · 引文 */
+  --fs-lg: 1.5rem;      /* 24px · 小标题 */
+  --fs-xl: 2rem;        /* 32px */
+  --fs-2xl: 2.75rem;    /* 44px */
+  --fs-3xl: 3.75rem;    /* 60px */
+  --fs-4xl: 5rem;       /* 80px */
+  /* 首屏巨字：手机上也要撑满一屏，所以用 clamp 而不是固定值 */
+  --fs-display: clamp(3.5rem, 13vw, 10rem);
+
+  --lh-tight: 0.94;     /* 巨字 */
+  --lh-snug: 1.18;      /* 标题 */
+  --lh-body: 1.75;      /* 中文正文，行高必须够大 */
+
+  --ls-display: -0.035em;
+  --ls-tight: -0.02em;
+  --ls-wide: 0.16em;    /* 全大写小字 · 等宽标签 */
+  --ls-wider: 0.3em;
+
+  /* ── 间距：4 的倍数梯度 ──────────────────────────────────────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 40px;
+  --space-7: 64px;
+  --space-8: 96px;
+  --space-9: 144px;
+
+  /* 区块纵向节奏：手机上收窄，桌面上给足留白 */
+  --section-y: clamp(72px, 11vw, 176px);
+  --gutter: clamp(20px, 4.6vw, 72px);
+  --container: 1480px;
+
+  /* ── 圆角：整体克制，只给按钮和药丸用 ───────────────────────────── */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 10px;
+  --radius-pill: 999px;
+
+  /* ── 阴影：三级高度，带环境色而非纯黑 ─────────────────────────────── */
+  --shadow-1: 0 2px 10px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 10px 34px rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 28px 80px rgba(0, 0, 0, 0.62);
+  /* 安全灯光晕：强调色元素的辉光 */
+  --glow-accent: 0 0 32px rgba(232, 64, 31, 0.28);
+
+  /* ── 动效 ─────────────────────────────────────────────────────────── */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 160ms;    /* 悬停、按压 */
+  --dur-base: 340ms;    /* 常规过渡 */
+  --dur-slow: 680ms;    /* 场景过渡：灯箱、抽屉 */
+  --dur-develop: 1400ms; /* 显影：刻意慢，让过程被看见 */
+  --stagger: 90ms;      /* 入场错峰间隔（3–6 组） */
+
+  /* ── 层级 ─────────────────────────────────────────────────────────── */
+  --z-atmosphere: -1;
+  --z-base: 1;
+  --z-header: 100;
+  --z-cursor: 400;
+  --z-lightbox: 500;
+  --z-skip: 900;
+}
+
+/* 尊重系统「减弱动态效果」设置：把所有过渡时长压到接近 0，
+   由 base.css 统一接管，组件层不需要再写一遍。 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 1ms;
+    --dur-base: 1ms;
+    --dur-slow: 1ms;
+    --dur-develop: 1ms;
+    --stagger: 0ms;
+  }
+}

@@ -1,0 +1,186 @@
+/**
+ * 前台页面路由（服务端渲染）
+ * ---------------------------------------------------------------------------
+ * 为什么是 SSR 而不是「静态 HTML + 前端 fetch」：
+ *   这个站的图片就是内容本身，必须被搜索引擎和社交平台抓取到。
+ *   纯前端渲染会让首屏 HTML 里没有作品信息，等于把 SEO 和分享卡片全丢掉。
+ *   SSR 同时保留了「无 JS 也能完整阅读」这个属性。
+ *
+ * 性能靠 Nginx 的 proxy_cache 补回来（见部署文档）：
+ * 页面渲染结果缓存在 Nginx 层，命中时根本不经过 Node。
+ * 发布内容后调 POST /api/admin/site/rebuild 或让缓存自然过期。
+ */
+import express from 'express';
+import * as Photos from '../models/photos.js';
+import * as Albums from '../models/albums.js';
+import * as Posts from '../models/posts.js';
+import { listGear, listMilestones } from '../models/about.js';
+import { photoView, siteTitle, excerpt, helpers } from '../views-helpers.js';
+
+export const pagesRouter = express.Router();
+
+/* ── 首页 ─────────────────────────────────────────────────────────────── */
+
+pagesRouter.get('/', (req, res) => {
+  const s = req.site.settings;
+
+  const published = Photos.listPhotos({ status: 'published', limit: 500 });
+  const featuredAll = Photos.listPhotos({ status: 'published', featured: true, limit: 12 });
+
+  // 没有单独指定推荐位时，退回用最新发布的作品，保证首屏永远不空
+  const featured = (featuredAll.length ? featuredAll : published.slice(0, 6)).map(photoView);
+  const hero = featured[0] || photoView(published[0]) || null;
+
+  const series = Albums.listAlbumsWithCounts()
+    .filter((a) => a.photoCount > 0)
+    .slice(0, 3)
+    .map((album) => {
+      const inAlbum = published.filter((p) => p.albumSlug === album.slug);
+      const coverRow = album.coverSlug
+        ? published.find((p) => p.slug === album.coverSlug)
+        : inAlbum[0] || published.find((p) => p.albumSlug === album.slug);
+      return { album, cover: coverRow ? photoView(coverRow) : null };
+    });
+
+  const notes = Posts.listPublishedPosts(3);
+
+  // 底片编码条：由真实作品参数派生，不是写死的装饰文案
+  const marquee = featured.slice(0, 6).map((p) => ({
+    label: p.camera || p.title,
+    text: [p.focal, p.aperture, p.shutter, p.iso].filter(Boolean).join(' · '),
+  }));
+
+  res.render('index', {
+    title: s.site_title,
+    description: s.site_description,
+    canonical: `${req.protocol}://${req.get('host')}/`,
+    preloadImage: hero ? hero.src : null,
+    hero,
+    series,
+    featured,
+    notes,
+    marquee,
+    manifesto:
+      '我拍得最多的，是那些几乎什么都没发生的画面。一个下午的光斜穿过空房间，陌生人等红灯时垂下的手，雾把山脊一层层吃掉的过程——它们不提供答案，只是提醒我：注意看。',
+    totalPublished: published.length,
+  });
+});
+
+/* ── 画廊 ─────────────────────────────────────────────────────────────── */
+
+pagesRouter.get('/gallery', (req, res) => {
+  const s = req.site.settings;
+  const albums = Albums.listAlbumsWithCounts();
+
+  const requested = String(req.query.cat || 'all');
+  const valid = albums.some((a) => a.slug === requested);
+  const activeCat = valid ? requested : 'all';
+
+  const all = Photos.listPhotos({ status: 'published', limit: 500 });
+  const photos = (activeCat === 'all' ? all : all.filter((p) => p.albumSlug === activeCat)).map(
+    photoView
+  );
+
+  // 年份区间由作品数据推导，不写死
+  const years = all
+    .map((p) => Number(String(p.shotDate).slice(0, 4)))
+    .filter((n) => Number.isFinite(n) && n > 1900);
+  const yearRange = years.length
+    ? `${Math.min(...years)} — ${Math.max(...years)}`
+    : `${new Date().getFullYear()}`;
+
+  const label = activeCat === 'all' ? '全部作品' : albums.find((a) => a.slug === activeCat)?.name || '作品';
+
+  res.render('gallery', {
+    title: siteTitle(s, `画廊 · ${label}`),
+    description: `${label}的摄影作品，支持高清灯箱浏览与完整拍摄参数查看。`,
+    canonical: `${req.protocol}://${req.get('host')}/gallery${activeCat === 'all' ? '' : `?cat=${activeCat}`}`,
+    albums,
+    photos,
+    activeCat,
+    yearRange,
+  });
+});
+
+/* ── 关于 ─────────────────────────────────────────────────────────────── */
+
+pagesRouter.get('/about', (req, res) => {
+  const s = req.site.settings;
+
+  // 优先用 slug 为 self-portrait 的照片作为肖像；没有就退回首张推荐作品
+  const portraitRow =
+    Photos.getPhotoBySlug('self-portrait') ||
+    Photos.listPhotos({ status: 'published', featured: true, limit: 1 })[0] ||
+    Photos.listPhotos({ status: 'published', limit: 1 })[0];
+
+  res.render('about', {
+    title: siteTitle(s, '关于'),
+    description: `${s.photographer}的自述、常用器材清单与拍摄履历。`,
+    canonical: `${req.protocol}://${req.get('host')}/about`,
+    portrait: portraitRow ? photoView(portraitRow) : null,
+    gear: listGear(),
+    milestones: listMilestones(),
+  });
+});
+
+/* ── 手记列表 ─────────────────────────────────────────────────────────── */
+
+pagesRouter.get('/journal', (req, res) => {
+  const s = req.site.settings;
+  const posts = Posts.listPublishedPosts(60);
+
+  const featuredRow = posts.find((p) => p.isFeatured) || posts[0] || null;
+  const withCover = (p) =>
+    p
+      ? { ...p, cover: p.coverSlug ? photoView(Photos.getPhotoBySlug(p.coverSlug)) : null }
+      : null;
+
+  const feature = withCover(featuredRow);
+  const rest = posts.filter((p) => p.id !== featuredRow?.id);
+
+  res.render('journal', {
+    title: siteTitle(s, '拍摄手记'),
+    description: '拍摄过程中的故事、失败案例与可直接上手的技巧。',
+    canonical: `${req.protocol}://${req.get('host')}/journal`,
+    posts,
+    feature,
+    rest,
+  });
+});
+
+pagesRouter.get('/journal/:slug', (req, res, next) => {
+  const s = req.site.settings;
+  const post = Posts.getPostBySlug(String(req.params.slug));
+  if (!post || post.status !== 'published') return next();
+
+  const cover = post.coverSlug ? photoView(Photos.getPhotoBySlug(post.coverSlug)) : null;
+
+  res.render('post', {
+    title: siteTitle(s, post.title),
+    description: post.standfirst || excerpt(post.bodyMd, 140),
+    canonical: `${req.protocol}://${req.get('host')}/journal/${post.slug}`,
+    ogType: 'article',
+    ogImage: cover ? `${req.protocol}://${req.get('host')}${cover.src}` : null,
+    post,
+    cover,
+    neighbours: Posts.neighbours(post),
+  });
+});
+
+/* ── 兼容旧地址 ───────────────────────────────────────────────────────────
+   静态站时期的链接是 /gallery.html、/journal-post.html 这种。
+   直接 301 到新地址，外部引用与搜索引擎收录都不会断。          */
+
+const LEGACY = {
+  '/index.html': '/',
+  '/gallery.html': '/gallery',
+  '/about.html': '/about',
+  '/journal.html': '/journal',
+  '/journal-post.html': '/journal',
+};
+
+pagesRouter.get(Object.keys(LEGACY), (req, res) => {
+  const target = LEGACY[req.path];
+  const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+  res.redirect(301, target + query);
+});

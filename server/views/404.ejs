@@ -1,0 +1,21 @@
+<%- include('partials/head', { current: null }) %>
+
+<main id="main">
+  <section class="section" style="padding-top: clamp(160px, 22vh, 260px)">
+    <div class="container">
+      <p class="index-tag">404</p>
+      <h1 class="page-head__title" style="margin-top: var(--space-5); font-size: var(--fs-display)">
+        走丢了 <em>/ Lost</em>
+      </h1>
+      <p style="color: var(--color-text-dim); max-width: 42ch; margin-top: var(--space-6)">
+        这个地址上没有照片。<%= message ? message : '可能是链接过期了，或者我把它撤下来了。' %>
+      </p>
+      <p style="margin-top: var(--space-7)">
+        <a class="btn btn--accent" href="/">回到首页 <span class="btn__arrow" aria-hidden="true">→</span></a>
+        <a class="btn" href="/gallery" style="margin-left: var(--space-4)">去画廊</a>
+      </p>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/foot') %>
