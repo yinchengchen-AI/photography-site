@@ -37,11 +37,14 @@ siteRouter.patch('/settings', requireCsrf, (req, res) => {
   const body = req.body || {};
   const patch = {};
 
-  // 只接受字符串字段，社交链接走单独的 JSON 通道
+  // 只接受字符串字段，社交链接走单独的 JSON 通道。
+  // 正文字段（关于页自述）允许长文，不能和短字段共用 500 的上限，
+  // 否则管理员写的自述会在保存时被静默截断。
+  const LONG_FIELDS = new Set(['about_body', 'about_intro']);
   for (const [key, value] of Object.entries(body)) {
     if (key === 'social') continue;
     if (typeof value !== 'string') continue;
-    patch[key] = value.slice(0, 500);
+    patch[key] = value.slice(0, LONG_FIELDS.has(key) ? 20000 : 500);
   }
 
   const n = setSettings(patch);
