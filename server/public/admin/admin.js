@@ -29,6 +29,10 @@
     needsSetup: false,
     stats: null,
     photos: { items: [], total: 0, stats: null },
+    // 全量照片，专门给相册封面 / 手记封面选择器用；
+    // 不能复用照片列表页的 state.photos，那份会被当前筛选条件裁剪
+    allPhotos: [],
+    sessions: [],
     posts: { items: [], stats: null, categories: [] },
     audit: { items: [], total: 0 },
     gear: [],
@@ -43,6 +47,22 @@
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  /**
+   * 每次路由渲染先作废旧监听。#content 与 document 是跨渲染常驻的节点，
+   * 若直接 addEventListener，同页每重渲染一次（搜索、筛选、保存后刷新）
+   * 就会多叠一套监听 —— 后果是点一次编辑弹出多个窗、拖一次图上传多遍。
+   * 用 AbortController 统一作废上一页/上一次渲染挂上去的监听。
+   */
+  let renderSignal = null;
+  function resetListeners() {
+    renderSignal?.abort();
+    renderSignal = new AbortController();
+  }
+  /** 绑定一个会在下次渲染时自动失效的事件监听 */
+  function on(el, type, fn, opts) {
+    el.addEventListener(type, fn, { ...(opts || {}), signal: renderSignal.signal });
+  }
 
   /** HTML 转义 —— 所有插入 innerHTML 的用户内容都必须先过它 */
   const esc = (v) =>
@@ -192,6 +212,7 @@
     posts: { title: '拍摄手记', render: renderPosts },
     'post-edit': { title: '编辑手记', render: renderPostEditor },
     settings: { title: '站点设置', render: renderSettings },
+    sessions: { title: '登录设备', render: renderSessions },
     audit: { title: '操作记录', render: renderAudit },
   };
 
@@ -203,6 +224,7 @@
     { key: 'posts', label: '拍摄手记', badge: () => state.posts.stats?.total },
     { group: '系统' },
     { key: 'settings', label: '站点设置' },
+    { key: 'sessions', label: '登录设备' },
     { key: 'audit', label: '操作记录' },
   ];
 
@@ -227,6 +249,8 @@
     renderShell(path);
     $('#page-title').textContent = route.title;
 
+    // 先作废旧监听，再渲染本页，保证常驻节点上同一时刻只有一套委托
+    resetListeners();
     try {
       await route.render(params);
     } catch (err) {
@@ -268,14 +292,25 @@
   /** 拉一次全局上下文：相册列表在多个页面都要用 */
   async function refreshContext() {
     try {
-      const [albums, settings, stats] = await Promise.all([
+      const [albums, settings, stats, photos, posts] = await Promise.all([
         api('/albums'),
         api('/site/settings'),
         api('/site/stats'),
+        api('/photos?limit=500'),
+        api('/posts?limit=1'),
       ]);
       state.albums = albums.items;
       state.settings = settings.settings;
       state.stats = stats;
+      state.allPhotos = photos.items;
+      // 手记统计与分类建议：侧边栏角标、编辑器里的分类 datalist 都依赖它，
+      // 不预载的话，直接用链接打开编辑器时分类建议会是空的。
+      // 保留可能已由手记列表页加载的 items，不覆盖。
+      state.posts = {
+        ...state.posts,
+        stats: posts.stats,
+        categories: posts.categories || [],
+      };
     } catch (err) {
       console.warn('上下文加载失败', err);
     }
@@ -502,7 +537,7 @@
 
     const health = $('#run-health');
     if (health) {
-      health.addEventListener('click', async () => {
+      on(health, 'click', async () => {
         health.disabled = true;
         health.textContent = '检查中…';
         try {
@@ -533,6 +568,7 @@
      ====================================================================== */
 
   async function renderPhotos() {
+    resetListeners();
     setActions(`
       <button class="btn btn--primary" type="button" id="btn-upload">上传照片</button>
     `);
@@ -581,11 +617,11 @@
       state.filters.photoAlbum = $('#f-album').value;
       renderPhotos();
     };
-    $('#f-status').addEventListener('change', rebind);
-    $('#f-album').addEventListener('change', rebind);
+    on($('#f-status'), 'change', rebind);
+    on($('#f-album'), 'change', rebind);
 
     let timer;
-    $('#f-search').addEventListener('input', (e) => {
+    on($('#f-search'), 'input', (e) => {
       clearTimeout(timer);
       timer = setTimeout(() => {
         state.filters.photoSearch = e.target.value.trim();
@@ -599,9 +635,9 @@
       }, 320);
     });
 
-    $('#btn-upload').addEventListener('click', uploadDialog);
+    on($('#btn-upload'), 'click', uploadDialog);
 
-    $('#content').addEventListener('click', async (e) => {
+    on($('#content'), 'click', async (e) => {
       const tile = e.target.closest('[data-photo-id]');
       if (!tile) return;
       const id = Number(tile.dataset.photoId);
@@ -613,26 +649,96 @@
 
     // 拖拽上传：直接把文件拖到网格区域
     const zone = $('#content');
-    zone.addEventListener('dragover', (e) => {
+    const isFileDrag = (e) => (e.dataTransfer?.types || []).includes('Files');
+    on(zone, 'dragover', (e) => {
+      if (!isFileDrag(e)) return; // 卡片重排走自己的逻辑，不亮上传框
       e.preventDefault();
       zone.style.outline = '2px dashed var(--a-accent)';
       zone.style.outlineOffset = '8px';
     });
-    zone.addEventListener('dragleave', () => {
+    on(zone, 'dragleave', () => {
       zone.style.outline = '';
       zone.style.outlineOffset = '';
     });
-    zone.addEventListener('drop', (e) => {
+    on(zone, 'drop', (e) => {
+      // 文件拖放走上传；照片卡片拖放走排序（卡片不携带 files）
       e.preventDefault();
       zone.style.outline = '';
       zone.style.outlineOffset = '';
       const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'));
       if (files.length) uploadDialog(files);
     });
+
+    bindPhotoSorting();
   }
 
-  const photoTile = (p) => `
-    <article class="photo-tile" data-photo-id="${p.id}">
+  /**
+   * 照片拖拽排序。文件上传的拖放与卡片重排共用同一个网格：
+   * 拖拽照片卡片时 dataTransfer 带内部标记，不含文件，因此与上传互不冲突。
+   * 只在「全部状态 + 全部相册」视图下启用，否则提交的顺序与用户所见不一致。
+   */
+  function bindPhotoSorting() {
+    if (state.filters.photoStatus || state.filters.photoAlbum || state.filters.photoSearch) return;
+    const grid = $('.photo-grid');
+    if (!grid) return;
+
+    let draggedId = null;
+
+    on(grid, 'dragstart', (e) => {
+      const tile = e.target.closest('[data-photo-id]');
+      if (!tile) return;
+      draggedId = Number(tile.dataset.photoId);
+      tile.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', String(draggedId)); } catch { /* 某些浏览器限制 */ }
+    });
+    on(grid, 'dragend', () => {
+      $$('.photo-tile', grid).forEach((t) => t.classList.remove('is-dragging', 'is-drop-before'));
+      draggedId = null;
+    });
+    on(grid, 'dragover', (e) => {
+      const tile = e.target.closest('[data-photo-id]');
+      if (!tile || !draggedId || Number(tile.dataset.photoId) === draggedId) return;
+      e.preventDefault();
+      e.stopPropagation(); // 别冒泡到外层上传区，否则会闪现上传虚线框
+      e.dataTransfer.dropEffect = 'move';
+      $$('.photo-tile', grid).forEach((t) => t.classList.remove('is-drop-before'));
+      const rect = tile.getBoundingClientRect();
+      const before = e.clientX < rect.left + rect.width / 2 || e.clientY < rect.top + rect.height / 2;
+      tile.classList.add('is-drop-before');
+      tile.dataset.dropPos = before ? 'before' : 'after';
+    });
+    on(grid, 'drop', async (e) => {
+      const tile = e.target.closest('[data-photo-id]');
+      if (!tile || !draggedId || Number(tile.dataset.photoId) === draggedId) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const ids = state.photos.items.map((p) => p.id);
+      const from = ids.indexOf(draggedId);
+      if (from < 0) return;
+      ids.splice(from, 1);
+      let to = ids.indexOf(Number(tile.dataset.photoId));
+      if (tile.dataset.dropPos === 'after') to += 1;
+      ids.splice(to, 0, draggedId);
+
+      $$('.photo-tile', grid).forEach((t) => t.classList.remove('is-dragging', 'is-drop-before'));
+      try {
+        await api('/photos/reorder', { method: 'POST', body: { ids } });
+        toast('排序已保存', 'ok');
+        await renderPhotos();
+      } catch (err) {
+        toast(err.message, 'err');
+        renderPhotos();
+      }
+    });
+  }
+
+  const photoTile = (p) => {
+    // 只有全量视图下的拖拽顺序才与提交给后端的 ids 一致；筛选视图里禁用排序
+    const canSort = !(state.filters.photoStatus || state.filters.photoAlbum || state.filters.photoSearch);
+    return `
+    <article class="photo-tile" data-photo-id="${p.id}"${canSort ? ' draggable="true" title="拖动可调整排序"' : ''}>
       <div class="photo-tile__frame">
         <img src="/assets/images/${esc(p.slug)}-sm.jpg" alt="" loading="lazy" decoding="async">
         ${statusBadge(p.status)}
@@ -654,6 +760,7 @@
       </div>
     </article>
   `;
+  };
 
   /* ── 上传 ─────────────────────────────────────────────────────────────── */
 
@@ -1009,6 +1116,7 @@
      ====================================================================== */
 
   async function renderAlbums() {
+    resetListeners();
     setActions('<button class="btn btn--primary" type="button" id="btn-album-new">新建相册</button>');
     const { items } = await api('/albums');
     state.albums = items;
@@ -1025,7 +1133,7 @@
             ${items
               .map(
                 (a) => `
-              <tr data-album-id="${a.id}">
+              <tr data-album-id="${a.id}" draggable="true" title="拖动整行可调整前台排序">
                 <td>${
                   a.coverSlug
                     ? `<img class="table__thumb" src="/assets/images/${esc(a.coverSlug)}-sm.jpg" alt="">`
@@ -1057,9 +1165,9 @@
       </p>
     `;
 
-    $('#btn-album-new').addEventListener('click', () => albumDialog(null));
+    on($('#btn-album-new'), 'click', () => albumDialog(null));
 
-    $('#content').addEventListener('click', async (e) => {
+    on($('#content'), 'click', async (e) => {
       const row = e.target.closest('[data-album-id]');
       if (!row) return;
       const id = Number(row.dataset.albumId);
@@ -1086,6 +1194,155 @@
         } catch (err) {
           toast(err.message, 'err');
         }
+      }
+    });
+
+    bindAlbumSorting();
+  }
+
+  /** 相册拖拽排序：拖动表格行，落位后整表顺序提交到 /albums/reorder */
+  function bindAlbumSorting() {
+    const tbody = $('.table tbody');
+    if (!tbody) return;
+    let draggedId = null;
+
+    on(tbody, 'dragstart', (e) => {
+      const row = e.target.closest('[data-album-id]');
+      if (!row) return;
+      draggedId = Number(row.dataset.albumId);
+      row.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', String(draggedId)); } catch { /* noop */ }
+    });
+    on(tbody, 'dragend', () => {
+      $$('[data-album-id]', tbody).forEach((r) => r.classList.remove('is-dragging', 'is-drop-before'));
+      draggedId = null;
+    });
+    on(tbody, 'dragover', (e) => {
+      const row = e.target.closest('[data-album-id]');
+      if (!row || !draggedId || Number(row.dataset.albumId) === draggedId) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      $$('[data-album-id]', tbody).forEach((r) => r.classList.remove('is-drop-before', 'is-drop-after'));
+      const rect = row.getBoundingClientRect();
+      const before = e.clientY < rect.top + rect.height / 2;
+      row.classList.add(before ? 'is-drop-before' : 'is-drop-after');
+      row.dataset.dropPos = before ? 'before' : 'after';
+    });
+    on(tbody, 'drop', async (e) => {
+      const row = e.target.closest('[data-album-id]');
+      if (!row || !draggedId || Number(row.dataset.albumId) === draggedId) return;
+      e.preventDefault();
+      const ids = state.albums.map((a) => a.id);
+      const from = ids.indexOf(draggedId);
+      if (from < 0) return;
+      ids.splice(from, 1);
+      let to = ids.indexOf(Number(row.dataset.albumId));
+      if (row.dataset.dropPos === 'after') to += 1;
+      ids.splice(to, 0, draggedId);
+      try {
+        await api('/albums/reorder', { method: 'POST', body: { ids } });
+        toast('相册顺序已保存', 'ok');
+        await refreshContext();
+        renderAlbums();
+      } catch (err) {
+        toast(err.message, 'err');
+        renderAlbums();
+      }
+    });
+  }
+
+  /**
+   * 器材 / 履历这类「行内带文本框」列表的拖拽排序。
+   * 为什么不照搬照片网格让整行常驻 draggable：那样行内输入框会无法划词、
+   * 难以聚焦。这里只有在按住拖拽手柄的瞬间（pointerdown）才把该行置为可拖，
+   * pointerup / dragend 立即收回。
+   * 排序即时落库，成功后只做本地 DOM 重排、不整页重渲染 —— 否则同页其它
+   * 尚未保存的输入会被清空；失败则把行回插到拖拽前的位置。
+   * id 为 "new" 的未保存行没有后端 id，不参与排序。
+   */
+  function bindRowSorting(container, idKey, endpoint, items) {
+    if (!container) return;
+    const rowSel = '.row-item--sortable';
+    let dragged = null;
+    let prevAnchor = null; // 拖拽前的上一个兄弟，失败时据此回插
+
+    const clearHints = () =>
+      $$(rowSel, container).forEach((r) =>
+        r.classList.remove('is-dragging', 'is-drop-before', 'is-drop-after')
+      );
+    const unlockAll = () =>
+      $$(rowSel, container).forEach((r) => r.removeAttribute('draggable'));
+
+    // 只有从手柄按下才临时开启拖拽，输入框区域的划词/聚焦不受影响
+    on(container, 'pointerdown', (e) => {
+      const handle = e.target.closest('.row-item__handle');
+      if (!handle || handle.classList.contains('is-disabled')) return;
+      const row = handle.closest(rowSel);
+      if (row && row.dataset[idKey] !== 'new') row.setAttribute('draggable', 'true');
+    });
+    on(document, 'pointerup', unlockAll);
+
+    on(container, 'dragstart', (e) => {
+      const row = e.target.closest(rowSel);
+      if (!row || row.dataset[idKey] === 'new' || !row.hasAttribute('draggable')) {
+        e.preventDefault();
+        return;
+      }
+      dragged = row;
+      prevAnchor = row.previousElementSibling;
+      row.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', row.dataset[idKey]); } catch { /* 某些浏览器限制 */ }
+    });
+
+    on(container, 'dragend', () => {
+      clearHints();
+      unlockAll();
+      dragged = null;
+      prevAnchor = null;
+    });
+
+    on(container, 'dragover', (e) => {
+      const row = e.target.closest(rowSel);
+      if (!row || !dragged || row === dragged || row.dataset[idKey] === 'new') return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      $$(rowSel, container).forEach((r) => r.classList.remove('is-drop-before', 'is-drop-after'));
+      const rect = row.getBoundingClientRect();
+      const before = e.clientY < rect.top + rect.height / 2;
+      row.classList.add(before ? 'is-drop-before' : 'is-drop-after');
+      row.dataset.dropPos = before ? 'before' : 'after';
+    });
+
+    on(container, 'drop', async (e) => {
+      const row = e.target.closest(rowSel);
+      if (!row || !dragged || row === dragged || row.dataset[idKey] === 'new') return;
+      e.preventDefault();
+      const moving = dragged;
+      const anchor = prevAnchor;
+      const before = row.dataset.dropPos !== 'after';
+
+      // 先移动 DOM 给出即时反馈，再请求后端；失败时回插原位
+      container.insertBefore(moving, before ? row : row.nextElementSibling);
+      const ids = $$(rowSel, container)
+        .map((r) => Number(r.dataset[idKey]))
+        .filter((id) => Number.isInteger(id) && id > 0);
+
+      clearHints();
+      unlockAll();
+      dragged = null;
+      prevAnchor = null;
+
+      try {
+        await api(endpoint, { method: 'POST', body: { ids } });
+        // 内存顺序同步为 DOM 顺序，与「保存全部设置」的遍历口径保持一致
+        const byId = new Map(items.map((x) => [x.id, x]));
+        items.splice(0, items.length, ...ids.map((id) => byId.get(id)).filter(Boolean));
+        toast('顺序已保存', 'ok');
+      } catch (err) {
+        toast(err.message, 'err');
+        container.insertBefore(moving, anchor ? anchor.nextElementSibling : container.firstChild);
       }
     });
   }
@@ -1137,13 +1394,12 @@
             <label for="a-cover">封面照片</label>
             <select id="a-cover">
               <option value="">自动（取相册内第一张）</option>
-              ${state.photos.items
-                .filter((p) => isNew || p.albumId === album.id)
+              ${state.allPhotos
                 .map(
                   (p) =>
                     `<option value="${p.id}"${
                       album?.coverPhotoId === p.id ? ' selected' : ''
-                    }>${esc(p.title)}</option>`
+                    }>${esc(p.title)}${p.albumName ? ' · ' + esc(p.albumName) : ''}</option>`
                 )
                 .join('')}
             </select>
@@ -1196,6 +1452,7 @@
      ====================================================================== */
 
   async function renderPosts() {
+    resetListeners();
     setActions('<button class="btn btn--primary" type="button" id="btn-post-new">写一篇</button>');
 
     const query = new URLSearchParams();
@@ -1258,9 +1515,9 @@
       }
     `;
 
-    $('#btn-post-new').addEventListener('click', () => go('post-edit', { id: 'new' }));
+    on($('#btn-post-new'), 'click', () => go('post-edit', { id: 'new' }));
 
-    $('#content').addEventListener('click', async (e) => {
+    on($('#content'), 'click', async (e) => {
       const chip = e.target.closest('[data-status]');
       if (chip) {
         state.filters.postStatus = chip.dataset.status;
@@ -1293,6 +1550,7 @@
   }
 
   async function renderPostEditor(params) {
+    resetListeners();
     const isNew = params.id === 'new';
     const post = isNew
       ? {
@@ -1341,10 +1599,10 @@
           <label for="p-cover">封面照片</label>
           <select id="p-cover">
             <option value="">不设封面</option>
-            ${state.photos.items
+            ${state.allPhotos
               .map(
                 (p) =>
-                  `<option value="${p.id}"${p.id === post.coverPhotoId ? ' selected' : ''}>${esc(p.title)}</option>`
+                  `<option value="${p.id}"${p.id === post.coverPhotoId ? ' selected' : ''}>${esc(p.title)}${p.albumName ? ' · ' + esc(p.albumName) : ''}</option>`
               )
               .join('')}
           </select>
@@ -1437,11 +1695,12 @@
       }
     };
 
-    $('#p-save').addEventListener('click', (e) => save(e.currentTarget));
-    $('#p-cancel').addEventListener('click', () => go('posts'));
+    on($('#p-save'), 'click', (e) => save(e.currentTarget));
+    on($('#p-cancel'), 'click', () => go('posts'));
 
-    // Ctrl/Cmd + S 保存
-    document.addEventListener('keydown', function onKey(e) {
+    // Ctrl/Cmd + S 保存。绑在可作废信号上，离开编辑器后自动移除，
+    // 否则编辑多篇文章后 document 上会叠多个监听，按一次保存触发多次
+    on(document, 'keydown', function onKey(e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         const btn = $('#p-save');
@@ -1542,6 +1801,7 @@
      ====================================================================== */
 
   async function renderSettings() {
+    resetListeners();
     setActions('');
     const [{ settings }, gear, milestones] = await Promise.all([
       api('/site/settings'),
@@ -1550,6 +1810,18 @@
     ]);
     state.gear = gear.items;
     state.milestones = milestones.items;
+
+    // 器材/履历行的拖拽手柄：未保存的新行（id=new）还没有后端 id，手柄置灰，保存后才可排序
+    const grip = (disabled = false) => `
+      <span class="row-item__handle${disabled ? ' is-disabled' : ''}"
+            title="${disabled ? '保存后才能拖动排序' : '按住拖动调整顺序'}"
+            aria-label="${disabled ? '保存后才能拖动排序' : '拖动调整顺序'}"${disabled ? ' aria-disabled="true"' : ''}>
+        <svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true">
+          <circle cx="3.5" cy="2.5" r="1.3"/><circle cx="8.5" cy="2.5" r="1.3"/>
+          <circle cx="3.5" cy="8" r="1.3"/><circle cx="8.5" cy="8" r="1.3"/>
+          <circle cx="3.5" cy="13.5" r="1.3"/><circle cx="8.5" cy="13.5" r="1.3"/>
+        </svg>
+      </span>`;
 
     const groups = [
       {
@@ -1564,13 +1836,14 @@
           ['email', '联系邮箱', 'email'],
           ['icp_record', 'ICP 备案号（留空则不显示）', 'text'],
           ['footer_note', '页脚说明（未填备案号时显示）', 'text'],
+          ['about_intro', '首页首屏自述（留空用默认文案）', 'textarea', 2000],
         ],
       },
       {
         title: 'SEO',
         fields: [
           ['site_title', '首页标题', 'text'],
-          ['site_description', '首页描述', 'textarea'],
+          ['site_description', '首页描述', 'textarea', 300],
         ],
       },
     ];
@@ -1584,12 +1857,12 @@
           <div class="grid-2">
             ${g.fields
               .map(
-                ([key, label, type]) => `
+                ([key, label, type, max]) => `
               <div class="field"${type === 'textarea' ? ' style="grid-column:1/-1"' : ''}>
                 <label for="set-${key}">${label}</label>
                 ${
                   type === 'textarea'
-                    ? `<textarea id="set-${key}" data-setting="${key}" maxlength="300">${esc(settings[key] || '')}</textarea>`
+                    ? `<textarea id="set-${key}" data-setting="${key}" maxlength="${max || 500}"${key === 'about_intro' ? ' style="min-height:120px"' : ''}>${esc(settings[key] || '')}</textarea>`
                     : `<input type="${type}" id="set-${key}" data-setting="${key}" value="${esc(settings[key] || '')}">`
                 }
               </div>`
@@ -1633,7 +1906,8 @@
           ${state.gear
             .map(
               (g) => `
-            <div class="row-item" data-gear-id="${g.id}">
+            <div class="row-item row-item--sortable" data-gear-id="${g.id}">
+              ${grip()}
               <div class="row-item__fields">
                 <input type="text" value="${esc(g.role)}" data-gear="role" maxlength="40" placeholder="角色">
                 <input type="text" value="${esc(g.detail)}" data-gear="detail" maxlength="200" placeholder="具体型号">
@@ -1654,7 +1928,8 @@
           ${state.milestones
             .map(
               (m) => `
-            <div class="row-item" data-ms-id="${m.id}">
+            <div class="row-item row-item--sortable" data-ms-id="${m.id}">
+              ${grip()}
               <div class="row-item__fields">
                 <input type="text" value="${esc(m.year)}" data-ms="year" maxlength="12" placeholder="年份">
                 <input type="text" value="${esc(m.title)}" data-ms="title" maxlength="120" placeholder="事件">
@@ -1686,7 +1961,7 @@
     /* ── 交互 ── */
 
     const socialRows = $('#social-rows');
-    $('#add-social').addEventListener('click', () => {
+    on($('#add-social'), 'click', () => {
       const i = socialRows.children.length;
       const div = document.createElement('div');
       div.className = 'row-item';
@@ -1703,11 +1978,12 @@
     });
 
     const gearRows = $('#gear-rows');
-    $('#add-gear').addEventListener('click', () => {
+    on($('#add-gear'), 'click', () => {
       const div = document.createElement('div');
-      div.className = 'row-item';
+      div.className = 'row-item row-item--sortable';
       div.dataset.gearId = 'new';
       div.innerHTML = `
+        ${grip(true)}
         <div class="row-item__fields">
           <input type="text" data-gear="role" maxlength="40" placeholder="角色">
           <input type="text" data-gear="detail" maxlength="200" placeholder="具体型号">
@@ -1719,11 +1995,12 @@
     });
 
     const msRows = $('#ms-rows');
-    $('#add-ms').addEventListener('click', () => {
+    on($('#add-ms'), 'click', () => {
       const div = document.createElement('div');
-      div.className = 'row-item';
+      div.className = 'row-item row-item--sortable';
       div.dataset.msId = 'new';
       div.innerHTML = `
+        ${grip(true)}
         <div class="row-item__fields">
           <input type="text" data-ms="year" maxlength="12" placeholder="年份">
           <input type="text" data-ms="title" maxlength="120" placeholder="事件">
@@ -1734,7 +2011,10 @@
       msRows.appendChild(div);
     });
 
-    $('#content').addEventListener('click', async (e) => {
+    bindRowSorting($('#gear-rows'), 'gearId', '/site/gear/reorder', state.gear);
+    bindRowSorting($('#ms-rows'), 'msId', '/site/milestones/reorder', state.milestones);
+
+    on($('#content'), 'click', async (e) => {
       const del = e.target.closest('[data-act^="del-"]');
       if (!del) return;
       const row = del.closest('.row-item');
@@ -1766,7 +2046,7 @@
       }
     });
 
-    $('#btn-rebuild').addEventListener('click', async (e) => {
+    on($('#btn-rebuild'), 'click', async (e) => {
       e.currentTarget.disabled = true;
       try {
         const r = await api('/site/rebuild', { method: 'POST' });
@@ -1778,7 +2058,7 @@
       }
     });
 
-    $('#save-settings').addEventListener('click', async (e) => {
+    on($('#save-settings'), 'click', async (e) => {
       const btn = e.currentTarget;
       btn.disabled = true;
       btn.textContent = '保存中…';
@@ -1836,26 +2116,131 @@
   }
 
   /* ======================================================================
-     10 操作记录
+     10 登录设备
+     ====================================================================== */
+
+  async function renderSessions() {
+    resetListeners();
+    setActions('');
+    const data = await api('/sessions');
+    state.sessions = data.items;
+
+    const uaShort = (ua) => {
+      if (!ua) return '未知设备';
+      const bits = [];
+      if (/iPhone|iPad|Android/.test(ua)) bits.push(/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : 'Android');
+      else if (/Windows/.test(ua)) bits.push('Windows');
+      else if (/Mac OS X|Macintosh/.test(ua)) bits.push('macOS');
+      else if (/Linux/.test(ua)) bits.push('Linux');
+      const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '浏览器';
+      return `${bits[0] || '未知系统'} · ${browser}`;
+    };
+
+    $('#content').innerHTML = `
+      <p class="field__hint" style="margin-bottom:16px">
+        当前账号的全部登录设备。踢掉某台设备后，它会被立即登出。改口令时其它设备也会被自动注销。
+      </p>
+      <div class="card card--flush">
+        <table class="table">
+          <thead><tr><th>设备</th><th>IP</th><th>最近访问</th><th>到期</th><th></th></tr></thead>
+          <tbody>
+            ${data.items
+              .map(
+                (it) => `
+              <tr data-session-id="${esc(it.id)}">
+                <td>
+                  <div style="font-weight:500">${esc(uaShort(it.userAgent))}</div>
+                  ${it.id === data.current ? '<span class="badge badge--accent">当前设备</span>' : '<div class="field__hint">登录于 ' + esc(fmtDate(it.createdAt)) + '</div>'}
+                </td>
+                <td>${esc(it.ip || '—')}</td>
+                <td class="audit__time">${fmtDate(it.lastSeenAt)}</td>
+                <td class="audit__time">${fmtDate(it.expiresAt)}</td>
+                <td class="is-actions">
+                  ${it.id === data.current ? '' : '<button class="btn btn--sm btn--danger" type="button" data-act="kill">踢下线</button>'}
+                </td>
+              </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    on($('#content'), 'click', async (e) => {
+      const btn = e.target.closest('[data-act="kill"]');
+      if (!btn) return;
+      const row = btn.closest('[data-session-id]');
+      const id = row.dataset.sessionId;
+      const ok = await confirmDialog({
+        title: '踢掉这台设备',
+        message: '该设备上的登录会话会立即失效，需要重新登录。',
+        confirmText: '踢下线',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await api(`/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        toast('已下线', 'ok');
+        renderSessions();
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    });
+  }
+
+  /* ======================================================================
+     11 操作记录
      ====================================================================== */
 
   async function renderAudit() {
+    resetListeners();
     setActions('');
-    const data = await api('/site/audit?limit=200');
+
+    if (state.auditFilter === undefined) state.auditFilter = '';
+    const qs = new URLSearchParams({ limit: '200' });
+    if (state.auditFilter) qs.set('targetType', state.auditFilter);
+    const data = await api(`/site/audit?${qs}`);
     state.audit = data;
 
+    const types = [
+      ['', '全部'],
+      ['photo', '照片'],
+      ['album', '相册'],
+      ['post', '手记'],
+      ['setting', '设置'],
+      ['admin_user', '登录'],
+      ['session', '会话'],
+    ];
+
     $('#content').innerHTML = `
+      <div class="chips" style="margin-bottom:16px">
+        ${types
+          .map(
+            ([v, label]) =>
+              `<button class="chip" type="button" data-audit-type="${v}" aria-pressed="${
+                state.auditFilter === v
+              }">${label}</button>`
+          )
+          .join('')}
+      </div>
       <p class="field__hint" style="margin-bottom:16px">
         记录 ${data.total} 条。登录失败、内容增删改、上传与换图都会留痕，用于误操作回溯与异常排查。
       </p>
       <div class="card card--flush" style="padding:0 20px">
-        <div class="audit">${data.items.map(auditRow).join('')}</div>
+        <div class="audit">${data.items.map(auditRow).join('') || '<p class="field__hint" style="padding:20px">没有匹配的记录</p>'}</div>
       </div>
     `;
+
+    on($('#content'), 'click', (e) => {
+      const chip = e.target.closest('[data-audit-type]');
+      if (!chip) return;
+      state.auditFilter = chip.dataset.auditType;
+      renderAudit();
+    });
   }
 
   /* ======================================================================
-     11 改密
+     12 改密
      ====================================================================== */
 
   function changePasswordDialog() {

@@ -769,3 +769,40 @@ select { appearance: none; background-image: none; cursor: pointer; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   拖拽排序（照片网格 / 相册表格）
+   ========================================================================== */
+.photo-tile[draggable="true"] { cursor: grab; }
+.photo-tile.is-dragging { opacity: 0.35; cursor: grabbing; }
+.photo-tile.is-drop-before { box-shadow: -2px 0 0 0 var(--a-accent); }
+
+.table tbody tr[draggable="true"] { cursor: grab; }
+.table tbody tr.is-dragging { opacity: 0.4; cursor: grabbing; }
+.table tbody tr.is-drop-before td { box-shadow: inset 0 2px 0 0 var(--a-accent); }
+.table tbody tr.is-drop-after td { box-shadow: inset 0 -2px 0 0 var(--a-accent); }
+
+
+/* ==========================================================================
+   拖拽排序（设置页 · 器材 / 履历行）
+   行内是文本框，只有左侧手柄能发起拖拽（见 admin.js 的 bindRowSorting），
+   整行不常驻 draggable，以免输入框无法划词。
+   ========================================================================== */
+.row-item--sortable { grid-template-columns: auto minmax(0, 1fr) auto; }
+.row-item__handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 4px;
+  color: var(--a-muted);
+  cursor: grab;
+  line-height: 0;
+  touch-action: none;
+}
+.row-item__handle:hover { color: var(--a-dim); }
+.row-item__handle.is-disabled { cursor: not-allowed; opacity: 0.35; }
+.row-item--sortable.is-dragging { opacity: 0.4; }
+.row-item--sortable.is-dragging .row-item__handle { cursor: grabbing; }
+.row-item--sortable.is-drop-before { box-shadow: inset 0 2px 0 0 var(--a-accent); }
+.row-item--sortable.is-drop-after { box-shadow: inset 0 -2px 0 0 var(--a-accent); }
