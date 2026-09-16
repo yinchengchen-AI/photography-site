@@ -107,9 +107,11 @@ pagesRouter.get('/gallery', (req, res) => {
 pagesRouter.get('/about', (req, res) => {
   const s = req.site.settings;
 
-  // 优先用 slug 为 self-portrait 的照片作为肖像；没有就退回首张推荐作品
+  // 优先用 slug 为 self-portrait 的已发布照片作为肖像；没有就退回推荐作品。
+  // 必须先判 status：getPhotoBySlug 不区分状态，否则草稿/归档照片会漏到关于页。
+  const selfPortrait = Photos.getPhotoBySlug('self-portrait');
   const portraitRow =
-    Photos.getPhotoBySlug('self-portrait') ||
+    (selfPortrait && selfPortrait.status === 'published' ? selfPortrait : null) ||
     Photos.listPhotos({ status: 'published', featured: true, limit: 1 })[0] ||
     Photos.listPhotos({ status: 'published', limit: 1 })[0];
 
@@ -130,10 +132,12 @@ pagesRouter.get('/journal', (req, res) => {
   const posts = Posts.listPublishedPosts(60);
 
   const featuredRow = posts.find((p) => p.isFeatured) || posts[0] || null;
-  const withCover = (p) =>
-    p
-      ? { ...p, cover: p.coverSlug ? photoView(Photos.getPhotoBySlug(p.coverSlug)) : null }
-      : null;
+  // 封面照片被改成草稿/归档后不应在公开列表里露出，解析时按状态过滤
+  const withCover = (p) => {
+    if (!p) return null;
+    const coverRow = p.coverSlug ? Photos.getPhotoBySlug(p.coverSlug) : null;
+    return { ...p, cover: coverRow && coverRow.status === 'published' ? photoView(coverRow) : null };
+  };
 
   const feature = withCover(featuredRow);
   const rest = posts.filter((p) => p.id !== featuredRow?.id);
@@ -153,7 +157,8 @@ pagesRouter.get('/journal/:slug', (req, res, next) => {
   const post = Posts.getPostBySlug(String(req.params.slug));
   if (!post || post.status !== 'published') return next();
 
-  const cover = post.coverSlug ? photoView(Photos.getPhotoBySlug(post.coverSlug)) : null;
+  const coverRow = post.coverSlug ? Photos.getPhotoBySlug(post.coverSlug) : null;
+  const cover = coverRow && coverRow.status === 'published' ? photoView(coverRow) : null;
 
   res.render('post', {
     title: siteTitle(s, post.title),
