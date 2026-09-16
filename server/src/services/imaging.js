@@ -90,7 +90,9 @@ export function normalizeExif(raw) {
     iso: (exif.ISO ?? photo.ISOSpeedRatings?.[0] ?? photo.ISOSpeedRatings)
       ? `ISO ${exif.ISO ?? photo.ISOSpeedRatings?.[0] ?? photo.ISOSpeedRatings}`
       : '',
-    shot_date: formatDate(exif.DateTimeOriginal || image.DateTime || photo.DateTimeOriginal),
+    // 键名必须与 photo 模型的驼峰字段一致（shotDate → shot_date 列）。
+    // 这里若写成下划线，上传兜底映射对不上模型 COLUMNS，提取到的日期会被静默丢弃。
+    shotDate: formatDate(exif.DateTimeOriginal || image.DateTime || photo.DateTimeOriginal),
     place: '',
   };
 }
