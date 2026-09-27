@@ -85,7 +85,9 @@ siteRouter.patch('/gear/:id', requireCsrf, (req, res) => {
 });
 
 siteRouter.delete('/gear/:id', requireCsrf, (req, res) => {
-  About.deleteGear(int(req.params.id, 'id'));
+  // DELETE 按 id 命中 0 行即记录本不存在，返回 404，与相册/手记一致
+  const changes = About.deleteGear(int(req.params.id, 'id'));
+  if (!changes) throw notFound('器材不存在');
   res.json({ ok: true, items: About.listGear() });
 });
 
@@ -123,7 +125,8 @@ siteRouter.patch('/milestones/:id', requireCsrf, (req, res) => {
 });
 
 siteRouter.delete('/milestones/:id', requireCsrf, (req, res) => {
-  About.deleteMilestone(int(req.params.id, 'id'));
+  const changes = About.deleteMilestone(int(req.params.id, 'id'));
+  if (!changes) throw notFound('履历不存在');
   res.json({ ok: true, items: About.listMilestones() });
 });
 
