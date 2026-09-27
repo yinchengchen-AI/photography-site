@@ -55,20 +55,37 @@ const upload = multer({
 /* ── 列表与详情 ────────────────────────────────────────────────────────── */
 
 photosRouter.get('/', (req, res) => {
+  const limit = int(req.query.limit, 'limit', { min: 1, max: 500, fallback: 200 });
+
+  // 分页同时支持 offset 与 page（page 从 1 起，offset = (page-1)*limit）。
+  // 两者都传时以 offset 为准 —— 它是更底层、无歧义的定位参数。
+  let offset;
+  if (req.query.offset !== undefined && req.query.offset !== '') {
+    offset = int(req.query.offset, 'offset', { min: 0, fallback: 0 });
+  } else if (req.query.page !== undefined && req.query.page !== '') {
+    const page = int(req.query.page, 'page', { min: 1, fallback: 1 });
+    offset = (page - 1) * limit;
+  } else {
+    offset = 0;
+  }
+
   const filters = {
     status: req.query.status ? enumValue(req.query.status, 'status', [...Photos.STATUS, 'all']) : null,
     albumId: req.query.albumId !== undefined && req.query.albumId !== '' ? int(req.query.albumId, 'albumId') : undefined,
     featured: req.query.featured !== undefined ? bool(req.query.featured) : undefined,
     search: String(req.query.search || '').slice(0, 80),
-    limit: int(req.query.limit, 'limit', { min: 1, max: 500, fallback: 200 }),
-    offset: int(req.query.offset, 'offset', { min: 0, fallback: 0 }),
+    limit,
+    offset,
   };
   if (filters.status === 'all') filters.status = null;
 
+  const total = Photos.countPhotos({ status: filters.status, albumId: filters.albumId, search: filters.search });
   res.json({
     ok: true,
     items: Photos.listPhotos(filters),
-    total: Photos.countPhotos({ status: filters.status, albumId: filters.albumId, search: filters.search }),
+    total,
+    page: Math.floor(offset / limit) + 1,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
     stats: Photos.photoStats(),
   });
 });
