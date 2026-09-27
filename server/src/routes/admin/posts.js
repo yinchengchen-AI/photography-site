@@ -40,14 +40,37 @@ postsRouter.use(requireAuth);
 
 postsRouter.get('/', (req, res) => {
   const status = req.query.status ? enumValue(req.query.status, 'status', [...Posts.POST_STATUS, 'all']) : null;
-  const items = Posts.listPosts({
+  const limit = int(req.query.limit, 'limit', { min: 1, max: 300, fallback: 100 });
+
+  // 与照片列表同一套约定：offset 与 page 二选一，都传时以 offset 为准
+  let offset;
+  if (req.query.offset !== undefined && req.query.offset !== '') {
+    offset = int(req.query.offset, 'offset', { min: 0, fallback: 0 });
+  } else if (req.query.page !== undefined && req.query.page !== '') {
+    const page = int(req.query.page, 'page', { min: 1, fallback: 1 });
+    offset = (page - 1) * limit;
+  } else {
+    offset = 0;
+  }
+
+  const filters = {
     status: status === 'all' ? null : status,
     category: req.query.category ? String(req.query.category).slice(0, 24) : null,
     search: String(req.query.search || '').slice(0, 80),
-    limit: int(req.query.limit, 'limit', { min: 1, max: 300, fallback: 100 }),
-    offset: int(req.query.offset, 'offset', { min: 0, fallback: 0 }),
+    limit,
+    offset,
+  };
+
+  const total = Posts.countPosts(filters);
+  res.json({
+    ok: true,
+    items: Posts.listPosts(filters),
+    total,
+    page: Math.floor(offset / limit) + 1,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    stats: Posts.postStats(),
+    categories: listCategories(),
   });
-  res.json({ ok: true, items, stats: Posts.postStats(), categories: listCategories() });
 });
 
 postsRouter.get('/meta/tags', (_req, res) => {

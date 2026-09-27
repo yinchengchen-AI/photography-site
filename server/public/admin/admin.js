@@ -41,8 +41,13 @@
       photoStatus: '',
       photoAlbum: '',
       photoSearch: '',
+      photoPage: 1,
       postStatus: '',
+      postPage: 1,
+      auditPage: 1,
     },
+    // 照片多选：active 时点击卡片是勾选而不是打开编辑；ids 跨重渲染保持
+    photoSelect: { active: false, ids: new Set(), lastIndex: -1 },
   };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -200,6 +205,126 @@
     `<span class="badge badge--${esc(status)}">${
       { published: '已发布', draft: '草稿', archived: '已归档' }[status] || esc(status)
     }</span>`;
+
+  /**
+   * 通用分页条。页码窗口取当前页 ±2，首末页常驻，中间用省略号折叠。
+   * 只输出 HTML；点击由视图通过事件代理读 data-page 处理（on() 绑定随渲染失效）。
+   */
+  function pagerHtml(page, totalPages, total) {
+    if (!total) return '';
+    if (totalPages <= 1) return `<p class="field__hint" style="margin-top:16px">共 ${total} 条</p>`;
+
+    const pages = new Set([1, totalPages]);
+    for (let p = page - 2; p <= page + 2; p++) {
+      if (p > 1 && p < totalPages) pages.add(p);
+    }
+    const ordered = [...pages].sort((a, b) => a - b);
+
+    let nums = '';
+    let prev = 0;
+    for (const p of ordered) {
+      if (p - prev > 1) nums += '<span class="pager__gap">…</span>';
+      nums += `<button class="pager__btn" type="button" data-page="${p}"${p === page ? ' aria-current="page"' : ''}>${p}</button>`;
+      prev = p;
+    }
+
+    return `<nav class="pager" aria-label="分页">
+      <button class="pager__btn" type="button" data-page="${page - 1}"${page <= 1 ? ' disabled' : ''}>上一页</button>
+      ${nums}
+      <button class="pager__btn" type="button" data-page="${page + 1}"${page >= totalPages ? ' disabled' : ''}>下一页</button>
+      <span class="pager__total">第 ${page} / ${totalPages} 页 · 共 ${total} 条</span>
+    </nav>`;
+  }
+
+  /**
+   * 封面照片选择器 —— 替换原来的纯文本 <select>（几百张照片靠标题盲选不现实）。
+   * 形态是「缩略图预览 + 选择按钮」，点选择在字段下方内联展开照片网格（带搜索），
+   * 点图即选中并收起。不做成弹窗：相册编辑本身就在弹窗里，#modal 是单例，叠不了。
+   *
+   * 值放在一个 hidden input 里（id 由调用方给），保存逻辑照旧读 input.value，
+   * 因此两处调用点（相册弹窗 / 手记编辑器）的提交代码不用变。
+   */
+  function coverPickerHtml(inputId, currentId, emptyLabel) {
+    const current = state.allPhotos.find((p) => p.id === Number(currentId));
+    return `
+      <div class="cover-picker" data-cover-picker="${esc(inputId)}">
+        <input type="hidden" id="${esc(inputId)}" value="${current ? current.id : ''}">
+        <div class="cover-picker__current">
+          <span class="cover-picker__thumb" data-cover-thumb>
+            ${current ? `<img src="/assets/images/${esc(current.slug)}-sm.jpg" alt="">` : ''}
+          </span>
+          <span class="cover-picker__name" data-cover-name data-empty="${esc(emptyLabel)}">${current ? esc(current.title) : esc(emptyLabel)}</span>
+        </div>
+        <div class="cover-picker__btns">
+          <button class="btn btn--sm" type="button" data-cover-open>选择封面</button>
+          <button class="btn btn--sm btn--ghost" type="button" data-cover-clear>清除</button>
+        </div>
+        <div class="cover-picker__panel" data-cover-panel hidden>
+          <input type="search" class="cover-picker__search" data-cover-search placeholder="搜索标题 / slug / 相册">
+          <div class="cover-picker__grid" data-cover-grid></div>
+        </div>
+      </div>
+    `;
+  }
+
+  /** 绑定封面选择器交互；面板网格一次渲染，搜索只做显隐过滤（不重建 DOM） */
+  function bindCoverPicker(root) {
+    $$('.cover-picker', root).forEach((picker) => {
+      const input = $('input[type="hidden"]', picker);
+      const thumb = $('[data-cover-thumb]', picker);
+      const name = $('[data-cover-name]', picker);
+      const panel = $('[data-cover-panel]', picker);
+      const grid = $('[data-cover-grid]', picker);
+      const search = $('[data-cover-search]', picker);
+      const emptyLabel = name.dataset.empty; // 空态文案来自模板，不能读 textContent（那可能是当前封面名）
+
+      const renderGrid = () => {
+        grid.innerHTML = state.allPhotos
+          .map(
+            (p) => `
+            <button class="cover-picker__cell" type="button" data-pick="${p.id}"
+                    data-hay="${esc(`${p.title} ${p.slug} ${p.albumName || ''}`.toLowerCase())}"
+                    title="${esc(p.title)}">
+              <img src="/assets/images/${esc(p.slug)}-sm.jpg" alt="" loading="lazy" decoding="async">
+            </button>`
+          )
+          .join('');
+      };
+
+      on($('[data-cover-open]', picker), 'click', () => {
+        const opening = panel.hidden;
+        panel.hidden = !opening;
+        if (opening) {
+          if (!grid.children.length) renderGrid(); // 首次展开才渲染，几百张图只付一次成本
+          search.focus();
+        }
+      });
+
+      on($('[data-cover-clear]', picker), 'click', () => {
+        input.value = '';
+        thumb.innerHTML = '';
+        name.textContent = emptyLabel;
+      });
+
+      on(search, 'input', () => {
+        const q = search.value.trim().toLowerCase();
+        $$('.cover-picker__cell', grid).forEach((cell) => {
+          cell.hidden = q ? !cell.dataset.hay.includes(q) : false;
+        });
+      });
+
+      on(grid, 'click', (e) => {
+        const cell = e.target.closest('[data-pick]');
+        if (!cell) return;
+        const p = state.allPhotos.find((x) => x.id === Number(cell.dataset.pick));
+        if (!p) return;
+        input.value = p.id;
+        thumb.innerHTML = `<img src="/assets/images/${esc(p.slug)}-sm.jpg" alt="">`;
+        name.textContent = p.title;
+        panel.hidden = true;
+      });
+    });
+  }
 
   /* ======================================================================
      03 路由
@@ -590,14 +715,22 @@
 
   async function renderPhotos() {
     resetListeners();
+    const sel = state.photoSelect;
+
     setActions(`
+      <button class="btn${sel.active ? ' btn--accent' : ''}" type="button" id="btn-select">
+        ${sel.active ? `已选 ${sel.ids.size} 张 · 退出选择` : '选择'}
+      </button>
       <button class="btn btn--primary" type="button" id="btn-upload">上传照片</button>
     `);
 
+    const PAGE_SIZE = 60;
     const query = new URLSearchParams();
     if (state.filters.photoStatus) query.set('status', state.filters.photoStatus);
     if (state.filters.photoAlbum) query.set('albumId', state.filters.photoAlbum);
     if (state.filters.photoSearch) query.set('search', state.filters.photoSearch);
+    query.set('limit', String(PAGE_SIZE));
+    query.set('page', String(state.filters.photoPage));
 
     const data = await api(`/photos?${query}`);
     state.photos = data;
@@ -628,14 +761,39 @@
 
       ${
         data.items.length
-          ? `<div class="photo-grid">${data.items.map(photoTile).join('')}</div>`
+          ? `<div class="photo-grid${sel.active ? ' is-selecting' : ''}">${data.items.map(photoTile).join('')}</div>`
           : `<div class="empty"><strong>还没有照片</strong><p>点右上角「上传照片」，或直接把文件拖进这个区域。</p></div>`
       }
+
+      ${pagerHtml(data.page, data.totalPages, data.total)}
+
+      <div class="batch-bar" ${sel.active && sel.ids.size ? '' : 'hidden'}>
+        <span class="batch-bar__count">已选 <b>${sel.ids.size}</b> 张</span>
+        <select id="batch-status" aria-label="批量改状态">
+          <option value="published">发布</option>
+          <option value="draft">转为草稿</option>
+          <option value="archived">归档</option>
+        </select>
+        <button class="btn btn--sm" type="button" data-batch="set-status">改状态</button>
+        <select id="batch-album" aria-label="批量移入相册">
+          <option value="">未分类</option>
+          ${state.albums.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}
+        </select>
+        <button class="btn btn--sm" type="button" data-batch="move">移相册</button>
+        <button class="btn btn--sm btn--danger" type="button" data-batch="trash">删除</button>
+        <button class="btn btn--sm btn--ghost" type="button" data-batch="cancel">取消选择</button>
+      </div>
     `;
 
+    // 筛选/搜索变化：回到第 1 页并退出多选（选中集是基于旧结果的，留着会误操作）
+    const resetQuery = () => {
+      state.filters.photoPage = 1;
+      exitSelectMode();
+    };
     const rebind = () => {
       state.filters.photoStatus = $('#f-status').value;
       state.filters.photoAlbum = $('#f-album').value;
+      resetQuery();
       renderPhotos();
     };
     on($('#f-status'), 'change', rebind);
@@ -646,6 +804,7 @@
       clearTimeout(timer);
       timer = setTimeout(() => {
         state.filters.photoSearch = e.target.value.trim();
+        resetQuery();
         renderPhotos().then(() => {
           const input = $('#f-search');
           if (input) {
@@ -657,15 +816,65 @@
     });
 
     on($('#btn-upload'), 'click', uploadDialog);
+    on($('#btn-select'), 'click', () => {
+      if (sel.active) exitSelectMode();
+      else sel.active = true;
+      renderPhotos();
+    });
 
     on($('#content'), 'click', async (e) => {
+      // 分页
+      const pageBtn = e.target.closest('[data-page]');
+      if (pageBtn && !pageBtn.disabled) {
+        state.filters.photoPage = Number(pageBtn.dataset.page);
+        renderPhotos();
+        return;
+      }
+
+      // 批量操作
+      const batchBtn = e.target.closest('[data-batch]');
+      if (batchBtn) {
+        await runBatch(batchBtn.dataset.batch);
+        return;
+      }
+
       const tile = e.target.closest('[data-photo-id]');
       if (!tile) return;
       const id = Number(tile.dataset.photoId);
 
+      // 多选模式：点击卡片 = 勾选；Shift+点击 = 范围连选
+      if (sel.active) {
+        const visibleIds = state.photos.items.map((p) => p.id);
+        const idx = visibleIds.indexOf(id);
+        if (e.shiftKey && sel.lastIndex >= 0 && idx >= 0) {
+          const [a, b] = [Math.min(sel.lastIndex, idx), Math.max(sel.lastIndex, idx)];
+          for (let i = a; i <= b; i++) sel.ids.add(visibleIds[i]);
+        } else if (sel.ids.has(id)) {
+          sel.ids.delete(id);
+        } else {
+          sel.ids.add(id);
+        }
+        sel.lastIndex = idx;
+        // 范围连选一次改动一批卡片，逐张同步 class 而不是只动被点那张；
+        // 勾选角标的 ✓ 由 CSS 按 .is-selected 生成，这里不用碰 DOM 内容
+        $$('.photo-tile').forEach((t) => {
+          t.classList.toggle('is-selected', sel.ids.has(Number(t.dataset.photoId)));
+        });
+        updateBatchBar();
+        return;
+      }
+
       if (e.target.closest('[data-act="edit"]')) editPhotoDialog(id);
       else if (e.target.closest('[data-act="replace"]')) replacePhotoDialog(id);
       else if (e.target.closest('[data-act="delete"]')) deletePhoto(id);
+    });
+
+    // Esc 退出多选
+    on(document, 'keydown', (e) => {
+      if (e.key === 'Escape' && state.photoSelect.active && $('#modal').hidden) {
+        exitSelectMode();
+        renderPhotos();
+      }
     });
 
     // 拖拽上传：直接把文件拖到网格区域
@@ -693,12 +902,74 @@
     bindPhotoSorting();
   }
 
+  /** 退出多选并清空选中集 */
+  function exitSelectMode() {
+    state.photoSelect.active = false;
+    state.photoSelect.ids.clear();
+    state.photoSelect.lastIndex = -1;
+  }
+
+  /** 选择数量变化后，只更新批量栏与计数，不整页重渲染（保留滚动位置） */
+  function updateBatchBar() {
+    const sel = state.photoSelect;
+    const bar = $('.batch-bar');
+    if (!bar) return;
+    bar.hidden = !(sel.active && sel.ids.size);
+    const count = $('.batch-bar__count b', bar);
+    if (count) count.textContent = sel.ids.size;
+    const toggle = $('#btn-select');
+    if (toggle) toggle.textContent = `已选 ${sel.ids.size} 张 · 退出选择`;
+  }
+
+  /** 批量操作：确认 → 提交 → 刷新 */
+  async function runBatch(action) {
+    const sel = state.photoSelect;
+    if (!sel.ids.size) return;
+    const ids = [...sel.ids];
+
+    if (action === 'cancel') {
+      exitSelectMode();
+      renderPhotos();
+      return;
+    }
+
+    let body;
+    if (action === 'set-status') {
+      body = { action, ids, value: $('#batch-status').value };
+    } else if (action === 'move') {
+      body = { action, ids, value: $('#batch-album').value };
+    } else if (action === 'trash') {
+      const ok = await confirmDialog({
+        title: '批量删除',
+        message: `确定把这 ${ids.length} 张照片删除吗？它们会进入回收站（保留 30 天可恢复），前台立即不可见；被用作封面或推荐位的引用会被解除。`,
+        confirmText: '删除',
+        danger: true,
+      });
+      if (!ok) return;
+      body = { action, ids };
+    }
+
+    try {
+      const r = await api('/photos/batch', { method: 'POST', body });
+      toast(`已处理 ${r.affected} 张${r.skipped ? `，跳过 ${r.skipped} 张` : ''}`, 'ok');
+      exitSelectMode();
+      await refreshContext();
+      renderPhotos();
+    } catch (err) {
+      toast(err.message, 'err');
+    }
+  }
+
   /**
    * 照片拖拽排序。文件上传的拖放与卡片重排共用同一个网格：
    * 拖拽照片卡片时 dataTransfer 带内部标记，不含文件，因此与上传互不冲突。
    * 只在「全部状态 + 全部相册」视图下启用，否则提交的顺序与用户所见不一致。
    */
   function bindPhotoSorting() {
+    // 多选模式下禁用排序：两种点击/拖拽语义不能共存，混在一起必然误操作
+    if (state.photoSelect.active) return;
+    // 分页后禁用：提交的 ids 只有当前这一页，拖了会打乱全量顺序
+    if ((state.photos.totalPages || 1) > 1) return;
     if (state.filters.photoStatus || state.filters.photoAlbum || state.filters.photoSearch) return;
     const grid = $('.photo-grid');
     if (!grid) return;
@@ -756,13 +1027,20 @@
   }
 
   const photoTile = (p) => {
-    // 只有全量视图下的拖拽顺序才与提交给后端的 ids 一致；筛选视图里禁用排序
-    const canSort = !(state.filters.photoStatus || state.filters.photoAlbum || state.filters.photoSearch);
+    // 只有「全量、单页」视图下的拖拽顺序才与提交给后端的 ids 一致；
+    // 筛选、分页、多选模式里都禁用排序
+    const selecting = state.photoSelect.active;
+    const canSort =
+      !selecting &&
+      (state.photos.totalPages || 1) <= 1 &&
+      !(state.filters.photoStatus || state.filters.photoAlbum || state.filters.photoSearch);
+    const selected = state.photoSelect.ids.has(p.id);
     return `
-    <article class="photo-tile" data-photo-id="${p.id}"${canSort ? ' draggable="true" title="拖动可调整排序"' : ''}>
+    <article class="photo-tile${selected ? ' is-selected' : ''}" data-photo-id="${p.id}"${canSort ? ' draggable="true" title="拖动可调整排序"' : ''}>
       <div class="photo-tile__frame">
         <img src="/assets/images/${esc(p.slug)}-sm.jpg" alt="" loading="lazy" decoding="async">
         ${statusBadge(p.status)}
+        ${selecting ? `<span class="photo-tile__check" aria-hidden="true"></span>` : ''}
       </div>
       <div class="photo-tile__body">
         <p class="photo-tile__title">${esc(p.title)}</p>
@@ -824,12 +1102,25 @@
 
         <div class="upload-queue" id="queue"></div>
       `,
-      actions: [{ text: '关闭', onClick: closeModal }],
+      actions: [
+        {
+          text: '关闭',
+          onClick: () => {
+            // 「关闭」按钮 = 取消全部并收起；Esc / 遮罩关闭只是收起弹窗，
+            // 上传在后台继续完成 —— 与多数上传管理器一致，误按 Esc 不毁批次
+            activeJobs.forEach((j) => j.ctl.abort());
+            uploadCtl?.abort();
+            closeModal();
+          },
+        },
+      ],
     });
 
     const input = $('#dz-input');
     const zone = $('#dz');
     const queue = $('#queue');
+    let uploadCtl = null;
+    let activeJobs = [];
 
     zone.addEventListener('click', () => input.click());
     zone.addEventListener('keydown', (e) => {
@@ -855,9 +1146,13 @@
     async function start(files) {
       if (!files.length) return;
 
-      // 逐张上传而不是一次多文件：
-      // 单张失败时其它张照常完成，进度也更细
-      for (const file of files) {
+      // batchCtl 是本批次的本地引用：上传未结束时又拖入第二批会替换 uploadCtl，
+      // 收尾逻辑（关弹窗/刷新）必须只认自己这批，否则会误关第二批的队列
+      const batchCtl = (uploadCtl = new AbortController());
+
+      // 建好全部行再开始上传：用户能一次看到整个批次的进度，
+      // 也能在任一时刻从行尾按钮取消单张
+      const jobs = files.map((file) => {
         const row = document.createElement('div');
         row.className = 'upload-row';
         row.innerHTML = `
@@ -867,11 +1162,9 @@
             <div class="progress"><div class="progress__bar"></div></div>
           </div>
           <span class="upload-row__status">等待中</span>
+          <button class="upload-row__cancel" type="button" title="取消这张" aria-label="取消这张">✕</button>
         `;
         queue.appendChild(row);
-
-        const bar = row.querySelector('.progress__bar');
-        const status = row.querySelector('.upload-row__status');
 
         // 本地预览缩略图，不需要等服务器返回
         const reader = new FileReader();
@@ -880,6 +1173,41 @@
             `<img src="${reader.result}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:4px">`;
         };
         reader.readAsDataURL(file);
+
+        const ctl = new AbortController();
+        row.querySelector('.upload-row__cancel').addEventListener('click', () => ctl.abort());
+        return { file, row, ctl, done: false };
+      });
+      activeJobs = jobs;
+
+      // 并发 2 而不是逐张串行：大图上传受带宽限制，两张并行几乎不占额外 CPU，
+      // 总耗时大约减半；更多并发对 40MB 上限的单文件收益递减
+      const CONCURRENCY = 2;
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < jobs.length) {
+          if (batchCtl.signal.aborted) return;
+          const job = jobs[cursor++];
+          if (job.done) continue;
+          await uploadOne(job);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, worker));
+
+      const cancelled = jobs.filter((j) => j.cancelled).length;
+      if (batchCtl.signal.aborted) return; // 整个弹窗被「关闭」按钮取消，不刷新（视图可能已切换）
+      toast(cancelled ? `上传结束，${cancelled} 张被取消` : '上传流程结束，正在刷新列表…', 'ok');
+      await refreshContext();
+      setTimeout(() => {
+        if (batchCtl !== uploadCtl) return; // 已有新批次接管弹窗，别替它收尾
+        closeModal();
+        renderPhotos();
+      }, 900);
+
+      async function uploadOne(job) {
+        const { file, row, ctl } = job;
+        const bar = row.querySelector('.progress__bar');
+        const status = row.querySelector('.upload-row__status');
 
         const form = new FormData();
         form.append('files', file);
@@ -890,7 +1218,8 @@
         try {
           status.textContent = '上传中…';
           bar.style.width = '45%';
-          const data = await apiJson('/photos/upload', form);
+          const data = await apiJson('/photos/upload', form, ctl.signal);
+          job.done = true;
           bar.style.width = '100%';
           row.classList.add('is-ok');
           const item = data.uploaded[0];
@@ -900,29 +1229,30 @@
             status.textContent = data.failed[0].error;
           }
         } catch (err) {
+          job.done = true;
+          if (err.name === 'AbortError') {
+            job.cancelled = true;
+            row.classList.add('is-fail');
+            status.textContent = '已取消';
+            return;
+          }
           bar.style.width = '100%';
           bar.style.background = 'var(--a-danger)';
           row.classList.add('is-fail');
           status.textContent = err.message;
         }
       }
-
-      toast('上传流程结束，正在刷新列表…', 'ok');
-      await refreshContext();
-      setTimeout(() => {
-        closeModal();
-        renderPhotos();
-      }, 900);
     }
   }
 
-  /** 带 FormData 的请求（不能设 Content-Type） */
-  async function apiJson(path, formData) {
+  /** 带 FormData 的请求（不能设 Content-Type）；signal 用于取消上传 */
+  async function apiJson(path, formData, signal) {
     const res = await fetch(`/api/admin${path}`, {
       method: 'POST',
       headers: { 'X-CSRF-Token': state.csrf },
       body: formData,
       credentials: 'same-origin',
+      signal,
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
@@ -1125,6 +1455,10 @@
     try {
       await api(`/photos/${id}`, { method: 'DELETE' });
       toast('已删除，可在回收站恢复', 'ok');
+      // 删掉的若是当页最后一张，退到上一页，否则会停在空白页上
+      if (state.photos.items.length === 1 && state.filters.photoPage > 1) {
+        state.filters.photoPage -= 1;
+      }
       await refreshContext();
       renderPhotos();
     } catch (err) {
@@ -1412,18 +1746,8 @@
             <input type="text" id="a-note" value="${esc(album?.note || '')}" maxlength="40" placeholder="胶片为主">
           </div>
           <div class="field">
-            <label for="a-cover">封面照片</label>
-            <select id="a-cover">
-              <option value="">自动（取相册内第一张）</option>
-              ${state.allPhotos
-                .map(
-                  (p) =>
-                    `<option value="${p.id}"${
-                      album?.coverPhotoId === p.id ? ' selected' : ''
-                    }>${esc(p.title)}${p.albumName ? ' · ' + esc(p.albumName) : ''}</option>`
-                )
-                .join('')}
-            </select>
+            <label>封面照片</label>
+            ${coverPickerHtml('a-cover', album?.coverPhotoId, '自动（取相册内第一张）')}
           </div>
         </div>
 
@@ -1466,6 +1790,8 @@
         },
       ],
     });
+
+    bindCoverPicker($('#modal-body'));
   }
 
   /* ======================================================================
@@ -1476,8 +1802,11 @@
     resetListeners();
     setActions('<button class="btn btn--primary" type="button" id="btn-post-new">写一篇</button>');
 
+    const PAGE_SIZE = 30;
     const query = new URLSearchParams();
     if (state.filters.postStatus) query.set('status', state.filters.postStatus);
+    query.set('limit', String(PAGE_SIZE));
+    query.set('page', String(state.filters.postPage));
     const data = await api(`/posts?${query}`);
     state.posts = data;
 
@@ -1534,14 +1863,23 @@
              </div>`
           : '<div class="empty"><strong>还没有手记</strong><p>点右上角「写一篇」开始。</p></div>'
       }
+
+      ${pagerHtml(data.page, data.totalPages, data.total)}
     `;
 
     on($('#btn-post-new'), 'click', () => go('post-edit', { id: 'new' }));
 
     on($('#content'), 'click', async (e) => {
+      const pageBtn = e.target.closest('[data-page]');
+      if (pageBtn && !pageBtn.disabled) {
+        state.filters.postPage = Number(pageBtn.dataset.page);
+        return renderPosts();
+      }
+
       const chip = e.target.closest('[data-status]');
       if (chip) {
         state.filters.postStatus = chip.dataset.status;
+        state.filters.postPage = 1; // 切状态后回到第 1 页，否则可能落在空页上
         return renderPosts();
       }
 
@@ -1562,6 +1900,8 @@
         try {
           await api(`/posts/${id}`, { method: 'DELETE' });
           toast('已删除，可在回收站恢复', 'ok');
+          // 删掉的若是当页最后一条，退到上一页，否则会停在空白页上
+          if (data.items.length === 1 && state.filters.postPage > 1) state.filters.postPage -= 1;
           renderPosts();
         } catch (err) {
           toast(err.message, 'err');
@@ -1617,16 +1957,8 @@
           <input type="text" id="p-tags" value="${esc(post.tags.join(', '))}" maxlength="200">
         </div>
         <div class="field">
-          <label for="p-cover">封面照片</label>
-          <select id="p-cover">
-            <option value="">不设封面</option>
-            ${state.allPhotos
-              .map(
-                (p) =>
-                  `<option value="${p.id}"${p.id === post.coverPhotoId ? ' selected' : ''}>${esc(p.title)}${p.albumName ? ' · ' + esc(p.albumName) : ''}</option>`
-              )
-              .join('')}
-          </select>
+          <label>封面照片</label>
+          ${coverPickerHtml('p-cover', post.coverPhotoId, '不设封面')}
         </div>
         <div class="field">
           <label for="p-status">状态</label>
@@ -1658,6 +1990,8 @@
     const body = $('#p-body');
     const preview = $('#p-preview');
     const count = $('#p-count');
+
+    bindCoverPicker($('#content'));
 
     const refreshPreview = () => {
       preview.innerHTML = markdownPreview(body.value);
@@ -1917,8 +2251,16 @@
 
       <div class="card" style="margin-bottom:20px">
         <p class="mono-label" style="margin-bottom:16px">关于页正文（Markdown）</p>
-        <textarea data-setting="about_body" id="set-about_body"
-                  style="min-height:340px;font-family:'IBM Plex Mono','PingFang SC',monospace;font-size:13px;line-height:1.8">${esc(settings.about_body || '')}</textarea>
+        <div class="editor">
+          <div class="editor__pane">
+            <p class="mono-label">Markdown</p>
+            <textarea class="editor__area" data-setting="about_body" id="set-about_body" spellcheck="false">${esc(settings.about_body || '')}</textarea>
+          </div>
+          <div class="editor__pane">
+            <p class="mono-label">预览</p>
+            <div class="editor__preview" id="about-preview"></div>
+          </div>
+        </div>
       </div>
 
       <div class="card" style="margin-bottom:20px">
@@ -1980,6 +2322,19 @@
     `;
 
     /* ── 交互 ── */
+
+    // 关于页正文的实时预览，与手记编辑器共用 markdownPreview
+    const aboutBody = $('#set-about_body');
+    const aboutPreview = $('#about-preview');
+    const refreshAboutPreview = () => {
+      aboutPreview.innerHTML = markdownPreview(aboutBody.value);
+    };
+    refreshAboutPreview();
+    let aboutTimer;
+    on(aboutBody, 'input', () => {
+      clearTimeout(aboutTimer);
+      aboutTimer = setTimeout(refreshAboutPreview, 160);
+    });
 
     const socialRows = $('#social-rows');
     on($('#add-social'), 'click', () => {
@@ -2218,7 +2573,12 @@
     setActions('');
 
     if (state.auditFilter === undefined) state.auditFilter = '';
-    const qs = new URLSearchParams({ limit: '200' });
+    // 审计可能积累上万条，一次全拉既慢又让页面卡死；每页 50 条 + 翻页
+    const PAGE_SIZE = 50;
+    const qs = new URLSearchParams({
+      limit: String(PAGE_SIZE),
+      offset: String((state.filters.auditPage - 1) * PAGE_SIZE),
+    });
     if (state.auditFilter) qs.set('targetType', state.auditFilter);
     const data = await api(`/site/audit?${qs}`);
     state.audit = data;
@@ -2252,12 +2612,19 @@
       <div class="card card--flush" style="padding:0 20px">
         <div class="audit">${data.items.map(auditRow).join('') || '<p class="field__hint" style="padding:20px">没有匹配的记录</p>'}</div>
       </div>
+      ${pagerHtml(state.filters.auditPage, Math.max(1, Math.ceil(data.total / PAGE_SIZE)), data.total)}
     `;
 
     on($('#content'), 'click', (e) => {
+      const pageBtn = e.target.closest('[data-page]');
+      if (pageBtn && !pageBtn.disabled) {
+        state.filters.auditPage = Number(pageBtn.dataset.page);
+        return renderAudit();
+      }
       const chip = e.target.closest('[data-audit-type]');
       if (!chip) return;
       state.auditFilter = chip.dataset.auditType;
+      state.filters.auditPage = 1; // 换筛选后回到第 1 页
       renderAudit();
     });
   }

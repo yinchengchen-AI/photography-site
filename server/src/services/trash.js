@@ -21,13 +21,17 @@ import { writeAudit } from '../lib/audit.js';
 
 /* ── 照片 ─────────────────────────────────────────────────────────────── */
 
-/** 软删除：标记 deleted_at + 解开全部引用（封面/推荐位），磁盘文件保留 */
-export function trashPhoto(photo) {
+/**
+ * 软删除：标记 deleted_at + 解开全部引用（封面/推荐位），磁盘文件保留。
+ * 批量场景传 { rebuild: false }，由调用方在整批结束后统一 rebuildLqip，
+ * 避免 20 张图重建 20 次样式表。
+ */
+export function trashPhoto(photo, { rebuild = true } = {}) {
   tx(() => {
     Photos.setPhotoDeletedAt(photo.id, new Date().toISOString());
     Photos.clearPhotoRefs(photo.id);
   });
-  rebuildLqip();
+  if (rebuild) rebuildLqip();
 }
 
 /** 恢复：只清标记。封面/推荐位在删除时已解绑，不自动还原（界面需提示） */

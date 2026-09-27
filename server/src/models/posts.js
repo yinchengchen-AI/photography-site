@@ -6,7 +6,7 @@
  *   · 导出、备份、迁移都只依赖一种纯文本格式
  *   · 渲染时的转义由渲染函数统一负责，管理员误贴 HTML 也不会把页面搞崩
  */
-import { all, one, run, lastId, tx } from '../db/index.js';
+import { all, one, run, lastId, scalar, tx } from '../db/index.js';
 
 export const POST_STATUS = ['draft', 'published', 'archived'];
 
@@ -81,6 +81,25 @@ export function listPosts({
 
   params.push(Math.min(Math.max(Number(limit) || 100, 1), 300), Math.max(Number(offset) || 0, 0));
   return all(sql, params).map(toPublic);
+}
+
+/** 与 listPosts 同条件的总数，给后台分页用（不含 limit/offset） */
+export function countPosts({ status = null, category = null, search = '' } = {}) {
+  const where = ['p.deleted_at IS NULL'];
+  const params = [];
+  if (status) {
+    where.push('p.status = ?');
+    params.push(status);
+  }
+  if (category) {
+    where.push('p.category = ?');
+    params.push(category);
+  }
+  if (search) {
+    where.push('(p.title LIKE ? OR p.standfirst LIKE ?)');
+    params.push(`%${search}%`, `%${search}%`);
+  }
+  return scalar(`SELECT COUNT(*) FROM post p WHERE ${where.join(' AND ')}`, params) || 0;
 }
 
 /** 前台列表：已发布，头条在前 */

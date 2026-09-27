@@ -10,6 +10,7 @@
  * DELETE /api/admin/photos/:id             软删除（进回收站，磁盘文件保留）
  * DELETE /api/admin/photos/:id?hard=1      彻底删除（仅限回收站条目，连带清磁盘）
  * POST   /api/admin/photos/:id/restore     从回收站恢复
+ * POST   /api/admin/photos/batch           批量操作（改状态 / 移相册 / 删除）
  * POST   /api/admin/photos/reorder         拖拽排序
  * GET    /api/admin/photos/health          检查磁盘文件是否齐全
  */
@@ -18,7 +19,7 @@ import express from 'express';
 import multer from 'multer';
 import path from 'node:path';
 import { config } from '../../config.js';
-import { all, tx } from '../../db/index.js';
+import { all, one, tx } from '../../db/index.js';
 import * as Photos from '../../models/photos.js';
 import { processPhoto, readMetadata, checkPhotoFiles } from '../../services/imaging.js';
 import { rebuildLqip } from '../../services/rebuild.js';
@@ -407,6 +408,76 @@ photosRouter.delete('/:id', requireCsrf, (req, res) => {
     ip: getIp(req),
   });
   res.json({ ok: true, trashed: true });
+});
+
+/* ── 批量操作 ─────────────────────────────────────────────────────────── */
+// 注意：必须注册在 /:id 系列路由可匹配之前不冲突即可（/batch 是两段路径里的一段字面量，
+// 而 POST /:id/xxx 都是两段，POST /batch 与 POST /:id 会撞 —— 所以放在 /reorder 旁、
+// 确保没有裸 POST /:id 路由存在（确实没有，编辑是 PATCH）。
+
+photosRouter.post('/batch', requireCsrf, (req, res) => {
+  const action = enumValue(req.body?.action, 'action', ['set-status', 'move', 'trash']);
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.map((x) => int(x, 'id', { min: 1 })) : null;
+  if (!ids || ids.length === 0) throw badRequest('ids 必须是非空数组');
+  if (ids.length > 200) throw badRequest('单次批量操作最多 200 条');
+  // 去重保序：重复 id 没有意义，还会让审计与计数虚高
+  const uniqueIds = [...new Set(ids)];
+
+  // 先整批校验再动手：任何一张不存在或在回收站，整个请求拒绝，不做一半
+  const photos = uniqueIds.map((id) => {
+    const p = Photos.getPhotoById(id);
+    if (!p) throw notFound(`照片 #${id} 不存在`);
+    return p;
+  });
+
+  let value;
+  if (action === 'set-status') {
+    value = enumValue(req.body?.value, 'value', Photos.STATUS);
+  } else if (action === 'move') {
+    // '' / null 都表示「未分类」；否则必须是一个真实存在的相册
+    if (req.body?.value === '' || req.body?.value === null || req.body?.value === undefined) {
+      value = null;
+    } else {
+      value = int(req.body.value, 'value', { min: 1 });
+      if (!one('SELECT id FROM album WHERE id = ?', [value])) throw badRequest('目标相册不存在');
+    }
+  }
+
+  if (action === 'trash') {
+    // 软删除走 service 层（解引用 + 标记），整批结束后统一重建 LQIP
+    const targets = photos.filter((p) => !p.deletedAt);
+    for (const p of targets) trashPhoto(p, { rebuild: false });
+    if (targets.length) rebuildLqip();
+    for (const p of targets) {
+      writeAudit({
+        adminId: req.admin.id,
+        action: 'trash',
+        targetType: 'photo',
+        targetId: p.slug,
+        detail: `批量删除「${p.title}」（进回收站）`,
+        ip: getIp(req),
+      });
+    }
+    res.json({ ok: true, affected: targets.length, skipped: photos.length - targets.length });
+    return;
+  }
+
+  tx(() => {
+    for (const p of photos) {
+      if (action === 'set-status') Photos.updatePhoto(p.id, { status: value });
+      else Photos.updatePhoto(p.id, { albumId: value });
+    }
+  });
+
+  const label = action === 'set-status' ? `状态 → ${value}` : `相册 → ${value ?? '未分类'}`;
+  writeAudit({
+    adminId: req.admin.id,
+    action: 'update',
+    targetType: 'photo',
+    detail: `批量操作 ${photos.length} 张：${label}（${photos.map((p) => p.slug).slice(0, 5).join('、')}${photos.length > 5 ? ' 等' : ''}）`,
+    ip: getIp(req),
+  });
+  res.json({ ok: true, affected: photos.length });
 });
 
 /* ── 排序 ─────────────────────────────────────────────────────────────── */
