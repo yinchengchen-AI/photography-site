@@ -38,6 +38,7 @@ function toPublic(row) {
     seriesNo: row.series_no,
     sortOrder: row.sort_order,
     status: row.status,
+    deletedAt: row.deleted_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -54,6 +55,8 @@ const SELECT_BASE = `
 /**
  * 通用列表查询。后台与前台共用，靠 status 参数区分：
  *   前台永远传 status: 'published'；后台传 null 表示全部。
+ * 软删除（deleted_at）在模型层统一过滤：回收站条目对任何常规查询都不可见，
+ * 前台路由因此零改动；要查回收站只能走 listTrashedPhotos。
  */
 export function listPhotos({
   status = null,
@@ -65,7 +68,7 @@ export function listPhotos({
   offset = 0,
   orderBy = 'sort',
 } = {}) {
-  const where = [];
+  const where = ['p.deleted_at IS NULL'];
   const params = [];
 
   if (status) {
@@ -105,7 +108,7 @@ export function listPhotos({
 }
 
 export function countPhotos({ status = null, albumId = undefined, search = '' } = {}) {
-  const where = [];
+  const where = ['deleted_at IS NULL'];
   const params = [];
   if (status) {
     where.push('status = ?');
@@ -128,8 +131,12 @@ export function getPhotoById(id) {
   return row ? toPublic(row) : null;
 }
 
+/**
+ * 按 slug 取单张。事实上是前台专用（后台一律走 id 查询，见回收站/编辑路由）：
+ * 回收站条目对外等于不存在，所以这里直接过滤 deleted_at。
+ */
 export function getPhotoBySlug(slug) {
-  const row = one(`${SELECT_BASE} WHERE p.slug = ?`, [slug]);
+  const row = one(`${SELECT_BASE} WHERE p.slug = ? AND p.deleted_at IS NULL`, [slug]);
   return row ? toPublic(row) : null;
 }
 
@@ -148,21 +155,22 @@ export function listHeroPhotos(limit = 1) {
   return listPhotos({ status: 'published', featured: true, limit: 1, orderBy: 'sort' });
 }
 
-/** LQIP 重建用：全部已发布照片的 slug 与占位图 */
+/** LQIP 重建用：全部已发布照片的 slug 与占位图（回收站里的不算 —— 它们前台不可见） */
 export function listForLqip() {
   return all(
     `SELECT slug, width, height, lqip FROM photo
-      WHERE status = 'published' AND lqip != '' ORDER BY sort_order, id`
+      WHERE status = 'published' AND deleted_at IS NULL AND lqip != '' ORDER BY sort_order, id`
   );
 }
 
-/** 后台首页统计 */
+/** 后台首页统计（不含回收站；回收站单独计数） */
 export function photoStats() {
-  const byStatus = all('SELECT status, COUNT(*) AS n FROM photo GROUP BY status');
+  const byStatus = all('SELECT status, COUNT(*) AS n FROM photo WHERE deleted_at IS NULL GROUP BY status');
   const stats = { draft: 0, published: 0, archived: 0 };
   for (const r of byStatus) stats[r.status] = r.n;
   stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
-  stats.featured = one('SELECT COUNT(*) AS n FROM photo WHERE is_featured = 1')?.n ?? 0;
+  stats.featured = one('SELECT COUNT(*) AS n FROM photo WHERE is_featured = 1 AND deleted_at IS NULL')?.n ?? 0;
+  stats.trashed = one('SELECT COUNT(*) AS n FROM photo WHERE deleted_at IS NOT NULL')?.n ?? 0;
   return stats;
 }
 
@@ -171,12 +179,59 @@ export function countsByAlbum() {
   const rows = all(
     `SELECT al.slug, COUNT(p.id) AS n
        FROM album al
-       LEFT JOIN photo p ON p.album_id = al.id AND p.status = 'published'
+       LEFT JOIN photo p ON p.album_id = al.id AND p.status = 'published' AND p.deleted_at IS NULL
       GROUP BY al.id`
   );
   const map = {};
   for (const r of rows) map[r.slug] = r.n;
   return map;
+}
+
+/* ── 回收站 ───────────────────────────────────────────────────────────── */
+
+/** 回收站列表：最近删除的在前 */
+export function listTrashedPhotos({ limit = 60, offset = 0 } = {}) {
+  const sql = `${SELECT_BASE}
+    WHERE p.deleted_at IS NOT NULL
+    ORDER BY p.deleted_at DESC, p.id DESC LIMIT ? OFFSET ?`;
+  return all(sql, [
+    Math.min(Math.max(Number(limit) || 60, 1), 500),
+    Math.max(Number(offset) || 0, 0),
+  ]).map(toPublic);
+}
+
+export function countTrashedPhotos() {
+  return one('SELECT COUNT(*) AS n FROM photo WHERE deleted_at IS NOT NULL')?.n ?? 0;
+}
+
+/** 置/清软删除标记。value 为 ISO 字符串（删除）或 null（恢复） */
+export function setPhotoDeletedAt(id, value) {
+  return run(
+    `UPDATE photo SET deleted_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE id = ?`,
+    [value, id]
+  ).changes;
+}
+
+/**
+ * 软删除时同步解开全部引用：相册/手记封面置空、撤下首页推荐位。
+ * 恢复时这些引用不自动还原 —— 解绑是删除那一刻就生效的事实，
+ * 悄悄还原反而会让「封面又指回一张图」这种事在用户不知情时发生。
+ * 注意：本函数不自带事务，事务边界由调用方决定（node:sqlite 不支持嵌套事务）。
+ */
+export function clearPhotoRefs(id) {
+  run('UPDATE album SET cover_photo_id = NULL WHERE cover_photo_id = ?', [id]);
+  run('UPDATE post SET cover_photo_id = NULL WHERE cover_photo_id = ?', [id]);
+  run('UPDATE photo SET is_featured = 0 WHERE id = ?', [id]);
+}
+
+/** 定时清理用：删除时间早于 beforeIso 的回收站条目 */
+export function listExpiredTrashedPhotos(beforeIso) {
+  return all(
+    `SELECT id, slug, title, file_base FROM photo
+      WHERE deleted_at IS NOT NULL AND deleted_at < ? ORDER BY deleted_at`,
+    [beforeIso]
+  );
 }
 
 /* ── 写入 ─────────────────────────────────────────────────────────────── */

@@ -24,6 +24,7 @@ function toPublic(row) {
     status: row.status,
     isFeatured: !!row.is_featured,
     publishedAt: row.published_at,
+    deletedAt: row.deleted_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     tags: row.tag_names ? String(row.tag_names).split('\u001f').filter(Boolean) : [],
@@ -52,7 +53,8 @@ export function listPosts({
   limit = 100,
   offset = 0,
 } = {}) {
-  const where = [];
+  // 回收站条目对常规查询不可见；查回收站走 listTrashedPosts
+  const where = ['p.deleted_at IS NULL'];
   const params = [];
 
   if (status) {
@@ -90,19 +92,19 @@ export function listPublishedByCategory(category, limit = 50) {
   return listPosts({ status: 'published', category, limit });
 }
 
-/** 前台：上/下篇导航 */
+/** 前台：上/下篇导航（回收站条目不参与） */
 export function neighbours(post) {
   const anchor = post.publishedAt || post.createdAt;
   const prev = one(
     `${SELECT_BASE}
-      WHERE p.status = 'published' AND p.id != ?
+      WHERE p.status = 'published' AND p.deleted_at IS NULL AND p.id != ?
         AND COALESCE(p.published_at, p.created_at) > ?
       ORDER BY COALESCE(p.published_at, p.created_at) ASC LIMIT 1`,
     [post.id, anchor]
   );
   const next = one(
     `${SELECT_BASE}
-      WHERE p.status = 'published' AND p.id != ?
+      WHERE p.status = 'published' AND p.deleted_at IS NULL AND p.id != ?
         AND COALESCE(p.published_at, p.created_at) < ?
       ORDER BY COALESCE(p.published_at, p.created_at) DESC LIMIT 1`,
     [post.id, anchor]
@@ -118,8 +120,9 @@ export function getPostById(id) {
   return row ? toPublic(row) : null;
 }
 
+/** 按 slug 取单篇。前台专用（后台一律走 id）：回收站条目对外等于不存在。 */
 export function getPostBySlug(slug) {
-  const row = one(`${SELECT_BASE} WHERE p.slug = ?`, [slug]);
+  const row = one(`${SELECT_BASE} WHERE p.slug = ? AND p.deleted_at IS NULL`, [slug]);
   return row ? toPublic(row) : null;
 }
 
@@ -131,11 +134,47 @@ export function postSlugExists(slug, exceptId = null) {
 }
 
 export function postStats() {
-  const byStatus = all('SELECT status, COUNT(*) AS n FROM post GROUP BY status');
+  const byStatus = all('SELECT status, COUNT(*) AS n FROM post WHERE deleted_at IS NULL GROUP BY status');
   const stats = { draft: 0, published: 0, archived: 0 };
   for (const r of byStatus) stats[r.status] = r.n;
   stats.total = Object.values(stats).reduce((a, b) => a + b, 0);
+  stats.trashed = one('SELECT COUNT(*) AS n FROM post WHERE deleted_at IS NOT NULL')?.n ?? 0;
   return stats;
+}
+
+/* ── 回收站 ───────────────────────────────────────────────────────────── */
+
+/** 回收站列表：最近删除的在前 */
+export function listTrashedPosts({ limit = 60, offset = 0 } = {}) {
+  const sql = `${SELECT_BASE}
+    WHERE p.deleted_at IS NOT NULL
+    ORDER BY p.deleted_at DESC, p.id DESC LIMIT ? OFFSET ?`;
+  return all(sql, [
+    Math.min(Math.max(Number(limit) || 60, 1), 300),
+    Math.max(Number(offset) || 0, 0),
+  ]).map(toPublic);
+}
+
+export function countTrashedPosts() {
+  return one('SELECT COUNT(*) AS n FROM post WHERE deleted_at IS NOT NULL')?.n ?? 0;
+}
+
+/** 置/清软删除标记。value 为 ISO 字符串（删除）或 null（恢复） */
+export function setPostDeletedAt(id, value) {
+  return run(
+    `UPDATE post SET deleted_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE id = ?`,
+    [value, id]
+  ).changes;
+}
+
+/** 定时清理用：删除时间早于 beforeIso 的回收站条目 */
+export function listExpiredTrashedPosts(beforeIso) {
+  return all(
+    `SELECT id, slug, title FROM post
+      WHERE deleted_at IS NOT NULL AND deleted_at < ? ORDER BY deleted_at`,
+    [beforeIso]
+  );
 }
 
 /* ── 写入 ─────────────────────────────────────────────────────────────── */

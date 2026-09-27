@@ -2,11 +2,14 @@
  * 照片管理路由（后台）
  * ---------------------------------------------------------------------------
  * GET    /api/admin/photos                 列表（支持筛选 / 搜索 / 分页）
+ * GET    /api/admin/photos/trash           回收站列表
  * GET    /api/admin/photos/:id             单张详情
  * POST   /api/admin/photos/upload          上传（支持多文件）
  * POST   /api/admin/photos/:id/replace     换图（保留 id 与 slug）
  * PATCH  /api/admin/photos/:id             改元数据
- * DELETE /api/admin/photos/:id             删除
+ * DELETE /api/admin/photos/:id             软删除（进回收站，磁盘文件保留）
+ * DELETE /api/admin/photos/:id?hard=1      彻底删除（仅限回收站条目，连带清磁盘）
+ * POST   /api/admin/photos/:id/restore     从回收站恢复
  * POST   /api/admin/photos/reorder         拖拽排序
  * GET    /api/admin/photos/health          检查磁盘文件是否齐全
  */
@@ -15,10 +18,11 @@ import express from 'express';
 import multer from 'multer';
 import path from 'node:path';
 import { config } from '../../config.js';
-import { all, one, run, tx } from '../../db/index.js';
+import { all, tx } from '../../db/index.js';
 import * as Photos from '../../models/photos.js';
-import { processPhoto, readMetadata, removePhotoFiles, checkPhotoFiles } from '../../services/imaging.js';
+import { processPhoto, readMetadata, checkPhotoFiles } from '../../services/imaging.js';
 import { rebuildLqip } from '../../services/rebuild.js';
+import { trashPhoto, restorePhoto, purgePhoto } from '../../services/trash.js';
 import { tmpPathFor, removeFile } from '../../services/storage.js';
 import { writeAudit } from '../../lib/audit.js';
 import { badRequest, notFound, conflict, str, optionalStr, int, bool, slug, slugify, enumValue } from '../../lib/validate.js';
@@ -91,11 +95,42 @@ photosRouter.get('/', (req, res) => {
 });
 
 photosRouter.get('/health', (_req, res) => {
-  const rows = all('SELECT id, slug, file_base FROM photo ORDER BY sort_order, id');
+  const rows = all('SELECT id, slug, file_base FROM photo WHERE deleted_at IS NULL ORDER BY sort_order, id');
   const broken = rows
     .map((r) => ({ slug: r.slug, ...checkPhotoFiles(r.file_base || r.slug) }))
     .filter((r) => !r.ok);
   res.json({ ok: true, checked: rows.length, broken, healthy: rows.length - broken.length });
+});
+
+/* ── 回收站 ───────────────────────────────────────────────────────────── */
+// 注意：/trash 必须注册在 /:id 之前，否则 "trash" 会被当成 id 参数解析
+
+photosRouter.get('/trash', (req, res) => {
+  const limit = int(req.query.limit, 'limit', { min: 1, max: 200, fallback: 60 });
+  const offset = int(req.query.offset, 'offset', { min: 0, fallback: 0 });
+  res.json({
+    ok: true,
+    items: Photos.listTrashedPhotos({ limit, offset }),
+    total: Photos.countTrashedPhotos(),
+    retentionDays: config.trashRetentionDays,
+  });
+});
+
+photosRouter.post('/:id/restore', requireCsrf, (req, res) => {
+  const id = int(req.params.id, 'id');
+  const photo = Photos.getPhotoById(id);
+  if (!photo || !photo.deletedAt) throw notFound('回收站中没有这张照片');
+
+  restorePhoto(photo);
+  writeAudit({
+    adminId: req.admin.id,
+    action: 'restore',
+    targetType: 'photo',
+    targetId: photo.slug,
+    detail: `从回收站恢复照片「${photo.title}」（封面/推荐位需重新指定）`,
+    ip: getIp(req),
+  });
+  res.json({ ok: true, item: Photos.getPhotoById(id) });
 });
 
 photosRouter.get('/:id', (req, res) => {
@@ -341,26 +376,37 @@ photosRouter.delete('/:id', requireCsrf, (req, res) => {
   const photo = Photos.getPhotoById(id);
   if (!photo) throw notFound('照片不存在');
 
-  // 先删数据库行，再删磁盘文件。
-  // 反过来的话，删文件成功但删行失败 → 前台出现指向空文件的记录，更难修。
-  Photos.deletePhoto(id);
-  const removed = removePhotoFiles(photo.fileBase);
+  // ?hard=1 是彻底删除，只接受已在回收站里的条目 ——
+  // 防止一个手滑的请求绕过回收站直接清掉磁盘文件
+  if (req.query.hard === '1' || req.query.hard === 'true') {
+    if (!photo.deletedAt) throw conflict('照片不在回收站中；请先执行常规删除');
+    const removed = purgePhoto(photo);
+    writeAudit({
+      adminId: req.admin.id,
+      action: 'purge',
+      targetType: 'photo',
+      targetId: photo.slug,
+      detail: `彻底删除照片「${photo.title}」及其 ${removed.length} 个派生文件`,
+      ip: getIp(req),
+    });
+    res.json({ ok: true, removedFiles: removed });
+    return;
+  }
 
-  // 相册封面如果指向这张，置空，避免导航里出现破图
-  run('UPDATE album SET cover_photo_id = NULL WHERE cover_photo_id = ?', [id]);
-  run('UPDATE post SET cover_photo_id = NULL WHERE cover_photo_id = ?', [id]);
+  if (photo.deletedAt) throw conflict('照片已在回收站中');
 
+  // 软删除：标记 deleted_at + 解开封面/推荐位引用，磁盘文件保留。
+  // 引用在 trashPhoto 里解（而不是物理删除时），因为前台从这一刻起就看不到它了。
+  trashPhoto(photo);
   writeAudit({
     adminId: req.admin.id,
-    action: 'delete',
+    action: 'trash',
     targetType: 'photo',
     targetId: photo.slug,
-    detail: `删除照片「${photo.title}」及其 ${removed.length} 个派生文件`,
+    detail: `删除照片「${photo.title}」（进回收站，${config.trashRetentionDays} 天后自动彻底删除）`,
     ip: getIp(req),
   });
-
-  rebuildLqip();
-  res.json({ ok: true, removedFiles: removed });
+  res.json({ ok: true, trashed: true });
 });
 
 /* ── 排序 ─────────────────────────────────────────────────────────────── */

@@ -74,7 +74,7 @@ albumsRouter.patch('/:id', requireCsrf, (req, res) => {
     if (dup) throw conflict(`slug「${data.slug}」已被占用`);
   }
   if (data.coverPhotoId) {
-    const photo = one('SELECT id FROM photo WHERE id = ?', [data.coverPhotoId]);
+    const photo = one('SELECT id FROM photo WHERE id = ? AND deleted_at IS NULL', [data.coverPhotoId]);
     if (!photo) throw badRequest('封面照片不存在');
   }
 

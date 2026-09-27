@@ -532,7 +532,7 @@ export async function seed({ silent = false } = {}) {
         (album_id, slug, title, caption, alt_text, camera, lens, focal, aperture, shutter, iso,
          shot_date, place, series_no, file_base, width, height, aspect, bytes_full, lqip,
          is_featured, sort_order, status)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, '', ?,?,?,?,?,?,?, 'published')`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, '', ?,?,?,?,?,?,?,?, 'published')`,
       [
         albumId, p.slug, p.title, p.caption, p.alt,
         p.camera, p.lens, p.focal, p.aperture, p.shutter, p.iso,

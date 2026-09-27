@@ -211,6 +211,7 @@
     albums: { title: '相册', render: renderAlbums },
     posts: { title: '拍摄手记', render: renderPosts },
     'post-edit': { title: '编辑手记', render: renderPostEditor },
+    trash: { title: '回收站', render: renderTrash },
     settings: { title: '站点设置', render: renderSettings },
     sessions: { title: '登录设备', render: renderSessions },
     audit: { title: '操作记录', render: renderAudit },
@@ -223,6 +224,14 @@
     { key: 'albums', label: '相册', badge: () => state.stats?.albums.total },
     { key: 'posts', label: '拍摄手记', badge: () => state.posts.stats?.total },
     { group: '系统' },
+    {
+      key: 'trash',
+      label: '回收站',
+      badge: () => {
+        const n = (state.stats?.photos.trashed || 0) + (state.stats?.posts.trashed || 0);
+        return n > 0 ? n : null;
+      },
+    },
     { key: 'settings', label: '站点设置' },
     { key: 'sessions', label: '登录设备' },
     { key: 'audit', label: '操作记录' },
@@ -520,6 +529,18 @@
                <p style="color:#ef8080;font-weight:500;margin-bottom:8px">发现 ${s.missingFiles.length} 张照片的磁盘文件缺失</p>
                <p class="field__hint">数据库里有记录，但 assets/images 下找不到对应文件，前台会显示空框。</p>
                <div style="margin-top:12px"><button class="btn btn--sm" id="run-health">完整检查</button></div>
+             </div>`
+          : ''
+      }
+
+      ${
+        (s.photos.trashed || 0) + (s.posts.trashed || 0) > 0
+          ? `<div class="card" style="margin-bottom:20px;display:flex;align-items:center;gap:16px">
+               <div>
+                 <p style="font-weight:500;margin-bottom:4px">回收站里有 ${s.photos.trashed + s.posts.trashed} 条内容</p>
+                 <p class="field__hint">照片 ${s.photos.trashed} 张 · 手记 ${s.posts.trashed} 篇，到期会自动彻底删除。</p>
+               </div>
+               <a class="btn btn--sm" href="#/trash" style="margin-left:auto">前往回收站</a>
              </div>`
           : ''
       }
@@ -1095,7 +1116,7 @@
     const p = state.photos.items.find((x) => x.id === id);
     const ok = await confirmDialog({
       title: '删除照片',
-      message: `确定删除「${p?.title || id}」吗？数据库记录与磁盘上的三档文件都会一并删除，且无法撤销。如果它被用作相册或手记封面，封面会被置空。`,
+      message: `确定删除「${p?.title || id}」吗？照片会进入回收站（保留 30 天，可在回收站恢复或彻底删除），前台立即不可见。如果它被用作相册或手记封面、或在首页推荐位，这些引用会被解除。`,
       confirmText: '删除',
       danger: true,
     });
@@ -1103,7 +1124,7 @@
 
     try {
       await api(`/photos/${id}`, { method: 'DELETE' });
-      toast('已删除', 'ok');
+      toast('已删除，可在回收站恢复', 'ok');
       await refreshContext();
       renderPhotos();
     } catch (err) {
@@ -1533,14 +1554,14 @@
         const post = data.items.find((p) => p.id === id);
         const ok = await confirmDialog({
           title: '删除手记',
-          message: `确定删除「${post.title}」吗？正文与标签会一并删除，无法撤销。`,
+          message: `确定删除「${post.title}」吗？手记会进入回收站（保留 30 天，可在回收站恢复或彻底删除），前台立即不可见。`,
           confirmText: '删除',
           danger: true,
         });
         if (!ok) return;
         try {
           await api(`/posts/${id}`, { method: 'DELETE' });
-          toast('已删除', 'ok');
+          toast('已删除，可在回收站恢复', 'ok');
           renderPosts();
         } catch (err) {
           toast(err.message, 'err');
@@ -2208,6 +2229,8 @@
       ['album', '相册'],
       ['post', '手记'],
       ['setting', '设置'],
+      ['gear', '器材'],
+      ['milestone', '履历'],
       ['admin_user', '登录'],
       ['session', '会话'],
     ];
@@ -2237,6 +2260,166 @@
       state.auditFilter = chip.dataset.auditType;
       renderAudit();
     });
+  }
+
+  /* ======================================================================
+     11b 回收站
+     ----------------------------------------------------------------------
+     软删除的内容在这里等待「恢复」或「彻底删除」。到期（默认 30 天）由
+     服务端定时任务自动彻底删除，所以列表里要让人一眼看到还剩几天。
+     ====================================================================== */
+
+  /** 剩余可恢复天数（0 = 今天到期，可能被下一次定时任务清掉） */
+  function trashDaysLeft(deletedAt, retentionDays) {
+    const elapsed = (Date.now() - new Date(deletedAt).getTime()) / 86400e3;
+    return Math.max(0, Math.ceil(retentionDays - elapsed));
+  }
+
+  async function renderTrash() {
+    resetListeners();
+    if (!state.trashTab) state.trashTab = 'photos';
+    const tab = state.trashTab;
+
+    const data = await api(tab === 'photos' ? '/photos/trash' : '/posts/trash');
+    const { items, total, retentionDays } = data;
+
+    setActions(
+      items.length
+        ? `<button class="btn btn--danger" type="button" id="trash-empty">清空${tab === 'photos' ? '照片' : '手记'}回收站</button>`
+        : ''
+    );
+
+    $('#content').innerHTML = `
+      <div class="chips" style="margin-bottom:16px">
+        <button class="chip" type="button" data-trash-tab="photos" aria-pressed="${tab === 'photos'}">照片</button>
+        <button class="chip" type="button" data-trash-tab="posts" aria-pressed="${tab === 'posts'}">手记</button>
+      </div>
+      <p class="field__hint" style="margin-bottom:16px">
+        删除的内容在这里保留 ${retentionDays} 天，到期自动彻底删除。
+        恢复内容不会带回它原先的封面位与首页推荐位，需要重新指定。
+      </p>
+      ${
+        items.length === 0
+          ? `<div class="card"><p class="field__hint" style="text-align:center;padding:32px 0">回收站是空的</p></div>`
+          : tab === 'photos'
+            ? `<div class="trash-grid">
+                ${items
+                  .map(
+                    (p) => `
+                  <div class="trash-card" data-id="${p.id}">
+                    <img class="trash-card__img" src="/assets/images/${esc(p.fileBase)}-sm.jpg" alt="${esc(p.altText || p.title)}" loading="lazy">
+                    <div class="trash-card__body">
+                      <p class="trash-card__title">${esc(p.title)}</p>
+                      <p class="field__hint">${esc(p.slug)} · 删于 ${fmtDate(p.deletedAt)}</p>
+                      <p class="field__hint">剩余 ${trashDaysLeft(p.deletedAt, retentionDays)} 天</p>
+                    </div>
+                    <div class="trash-card__ops">
+                      <button class="btn btn--sm" type="button" data-act="restore">恢复</button>
+                      <button class="btn btn--sm btn--danger" type="button" data-act="purge">彻底删除</button>
+                    </div>
+                  </div>`
+                  )
+                  .join('')}
+              </div>`
+            : `<div class="card card--flush">
+                <table class="table">
+                  <thead><tr><th>标题</th><th>状态</th><th>删除时间</th><th>剩余</th><th></th></tr></thead>
+                  <tbody>
+                    ${items
+                      .map(
+                        (p) => `
+                      <tr data-id="${p.id}">
+                        <td>
+                          <div style="font-weight:500">${esc(p.title)}</div>
+                          <div class="field__hint">${esc(p.slug)}</div>
+                        </td>
+                        <td>${statusBadge(p.status)}</td>
+                        <td>${fmtDate(p.deletedAt)}</td>
+                        <td>${trashDaysLeft(p.deletedAt, retentionDays)} 天</td>
+                        <td class="is-actions">
+                          <button class="btn btn--sm" type="button" data-act="restore">恢复</button>
+                          <button class="btn btn--sm btn--danger" type="button" data-act="purge">彻底删除</button>
+                        </td>
+                      </tr>`
+                      )
+                      .join('')}
+                  </tbody>
+                </table>
+              </div>`
+      }
+      ${total > items.length ? `<p class="field__hint" style="margin-top:12px">仅显示前 ${items.length} 条，共 ${total} 条。彻底删除或恢复前面的条目后可看到更多。</p>` : ''}
+    `;
+
+    on($('#content'), 'click', async (e) => {
+      const tabBtn = e.target.closest('[data-trash-tab]');
+      if (tabBtn) {
+        state.trashTab = tabBtn.dataset.trashTab;
+        renderTrash();
+        return;
+      }
+
+      const row = e.target.closest('[data-id]');
+      if (!row) return;
+      const id = Number(row.dataset.id);
+      const item = items.find((x) => x.id === id);
+      const base = tab === 'photos' ? '/photos' : '/posts';
+
+      if (e.target.closest('[data-act="restore"]')) {
+        try {
+          await api(`${base}/${id}/restore`, { method: 'POST' });
+          toast(`已恢复「${item?.title || id}」`, 'ok');
+          await refreshContext();
+          renderTrash();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      } else if (e.target.closest('[data-act="purge"]')) {
+        const ok = await confirmDialog({
+          title: '彻底删除',
+          message:
+            tab === 'photos'
+              ? `确定彻底删除「${item?.title || id}」吗？数据库记录与磁盘上的全部派生文件会一并删除，无法撤销。`
+              : `确定彻底删除「${item?.title || id}」吗？正文与标签关联会一并删除，无法撤销。`,
+          confirmText: '彻底删除',
+          danger: true,
+        });
+        if (!ok) return;
+        try {
+          await api(`${base}/${id}?hard=1`, { method: 'DELETE' });
+          toast('已彻底删除', 'ok');
+          await refreshContext();
+          renderTrash();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      }
+    });
+
+    const emptyBtn = $('#trash-empty');
+    if (emptyBtn) {
+      on(emptyBtn, 'click', async () => {
+        const ok = await confirmDialog({
+          title: '清空回收站',
+          message: `将彻底删除这 ${items.length} 条${tab === 'photos' ? '照片（含磁盘文件）' : '手记'}，无法撤销。确定继续吗？`,
+          confirmText: '全部彻底删除',
+          danger: true,
+        });
+        if (!ok) return;
+        const base = tab === 'photos' ? '/photos' : '/posts';
+        let done = 0;
+        for (const item of items) {
+          try {
+            await api(`${base}/${item.id}?hard=1`, { method: 'DELETE' });
+            done += 1;
+          } catch (err) {
+            toast(`「${item.title}」删除失败：${err.message}`, 'err');
+          }
+        }
+        toast(`已彻底删除 ${done} 条`, 'ok');
+        await refreshContext();
+        renderTrash();
+      });
+    }
   }
 
   /* ======================================================================

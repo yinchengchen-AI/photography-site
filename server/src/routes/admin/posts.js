@@ -2,15 +2,20 @@
  * 拍摄手记管理路由
  * ---------------------------------------------------------------------------
  * GET    /api/admin/posts
+ * GET    /api/admin/posts/trash            回收站列表
  * GET    /api/admin/posts/:id
  * POST   /api/admin/posts
  * PATCH  /api/admin/posts/:id
- * DELETE /api/admin/posts/:id
+ * DELETE /api/admin/posts/:id              软删除（进回收站）
+ * DELETE /api/admin/posts/:id?hard=1       彻底删除（仅限回收站条目）
+ * POST   /api/admin/posts/:id/restore      从回收站恢复
  * GET    /api/admin/posts/meta/tags        全部标签（含使用次数）
  */
 import express from 'express';
 import { all, one } from '../../db/index.js';
+import { config } from '../../config.js';
 import * as Posts from '../../models/posts.js';
+import { trashPost, restorePost, purgePost } from '../../services/trash.js';
 import { writeAudit } from '../../lib/audit.js';
 import {
   badRequest,
@@ -54,6 +59,35 @@ postsRouter.get('/meta/tags', (_req, res) => {
         GROUP BY t.id ORDER BY uses DESC, t.name`
     ),
   });
+});
+
+// /trash 必须注册在 /:id 之前，否则 "trash" 会被当成 id 参数解析
+postsRouter.get('/trash', (req, res) => {
+  const limit = int(req.query.limit, 'limit', { min: 1, max: 200, fallback: 60 });
+  const offset = int(req.query.offset, 'offset', { min: 0, fallback: 0 });
+  res.json({
+    ok: true,
+    items: Posts.listTrashedPosts({ limit, offset }),
+    total: Posts.countTrashedPosts(),
+    retentionDays: config.trashRetentionDays,
+  });
+});
+
+postsRouter.post('/:id/restore', requireCsrf, (req, res) => {
+  const id = int(req.params.id, 'id');
+  const post = Posts.getPostById(id);
+  if (!post || !post.deletedAt) throw notFound('回收站中没有这篇手记');
+
+  restorePost(post);
+  writeAudit({
+    adminId: req.admin.id,
+    action: 'restore',
+    targetType: 'post',
+    targetId: post.slug,
+    detail: `从回收站恢复手记「${post.title}」`,
+    ip: getIp(req),
+  });
+  res.json({ ok: true, item: Posts.getPostById(id) });
 });
 
 postsRouter.get('/:id', (req, res) => {
@@ -103,7 +137,7 @@ postsRouter.post('/', requireCsrf, (req, res) => {
   while (Posts.postSlugExists(finalSlug)) finalSlug = `${base}-${n++}`;
 
   if (data.coverPhotoId) {
-    if (!one('SELECT id FROM photo WHERE id = ?', [data.coverPhotoId])) {
+    if (!one('SELECT id FROM photo WHERE id = ? AND deleted_at IS NULL', [data.coverPhotoId])) {
       throw badRequest('封面照片不存在');
     }
   }
@@ -138,7 +172,7 @@ postsRouter.patch('/:id', requireCsrf, (req, res) => {
     if (Posts.postSlugExists(data.slug, id)) throw conflict(`slug「${data.slug}」已被占用`);
   }
   if (data.coverPhotoId) {
-    if (!one('SELECT id FROM photo WHERE id = ?', [data.coverPhotoId])) {
+    if (!one('SELECT id FROM photo WHERE id = ? AND deleted_at IS NULL', [data.coverPhotoId])) {
       throw badRequest('封面照片不存在');
     }
   }
@@ -170,18 +204,36 @@ postsRouter.delete('/:id', requireCsrf, (req, res) => {
   const post = Posts.getPostById(id);
   if (!post) throw notFound('手记不存在');
 
-  Posts.deletePost(id);
-  Posts.pruneTags(); // 顺手清掉因删除而变成孤儿的标签
+  // ?hard=1 彻底删除，只接受已在回收站里的条目（与照片同一条约）
+  if (req.query.hard === '1' || req.query.hard === 'true') {
+    if (!post.deletedAt) throw conflict('手记不在回收站中；请先执行常规删除');
+    purgePost(post);
+    writeAudit({
+      adminId: req.admin.id,
+      action: 'purge',
+      targetType: 'post',
+      targetId: post.slug,
+      detail: `彻底删除手记「${post.title}」`,
+      ip: getIp(req),
+    });
+    res.json({ ok: true });
+    return;
+  }
 
+  if (post.deletedAt) throw conflict('手记已在回收站中');
+
+  // 软删除：标签关联保留（post_tag 行不动），恢复时标签原样回来；
+  // 彻底删除时才由外键 CASCADE + pruneTags 清理
+  trashPost(post);
   writeAudit({
     adminId: req.admin.id,
-    action: 'delete',
+    action: 'trash',
     targetType: 'post',
     targetId: post.slug,
-    detail: `删除手记「${post.title}」`,
+    detail: `删除手记「${post.title}」（进回收站，${config.trashRetentionDays} 天后自动彻底删除）`,
     ip: getIp(req),
   });
-  res.json({ ok: true });
+  res.json({ ok: true, trashed: true });
 });
 
 /* ── 内部工具 ─────────────────────────────────────────────────────────── */
@@ -189,6 +241,6 @@ postsRouter.delete('/:id', requireCsrf, (req, res) => {
 function listCategories() {
   return all(
     `SELECT category AS name, COUNT(*) AS n FROM post
-      WHERE category != '' GROUP BY category ORDER BY n DESC`
+      WHERE category != '' AND deleted_at IS NULL GROUP BY category ORDER BY n DESC`
   );
 }

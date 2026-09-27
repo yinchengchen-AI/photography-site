@@ -26,6 +26,7 @@ import { getSettings } from './models/settings.js';
 import { listAlbumsWithCounts } from './models/albums.js';
 import { purgeExpiredSessions } from './lib/session.js';
 import { sweepTmp } from './services/storage.js';
+import { purgeExpiredTrash } from './services/trash.js';
 import { helpers } from './views-helpers.js';
 
 /* ── 启动前置 ─────────────────────────────────────────────────────────── */
@@ -195,8 +196,12 @@ const maintenance = setInterval(
     try {
       const sessions = purgeExpiredSessions();
       const tmp = sweepTmp();
-      if (sessions || tmp) {
-        console.log(`[maintenance] 清理过期会话 ${sessions} 条、临时文件 ${tmp} 个`);
+      // 回收站到期清理（TRASH_RETENTION_DAYS，默认 30 天）
+      const trash = purgeExpiredTrash();
+      if (sessions || tmp || trash.photos || trash.posts) {
+        console.log(
+          `[maintenance] 清理过期会话 ${sessions} 条、临时文件 ${tmp} 个、回收站条目 照片 ${trash.photos} / 手记 ${trash.posts}`
+        );
       }
     } catch (err) {
       console.error('[maintenance] 失败：', err.message);

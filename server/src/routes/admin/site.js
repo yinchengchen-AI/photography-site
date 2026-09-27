@@ -142,7 +142,7 @@ siteRouter.post('/milestones/reorder', requireCsrf, (req, res) => {
 siteRouter.get('/stats', (_req, res) => {
   const disk = diskUsage();
   const albums = Albums.listAlbums({ includeHidden: true });
-  const orphan = one('SELECT COUNT(*) AS n FROM photo WHERE album_id IS NULL')?.n ?? 0;
+  const orphan = one('SELECT COUNT(*) AS n FROM photo WHERE album_id IS NULL AND deleted_at IS NULL')?.n ?? 0;
 
   res.json({
     ok: true,
@@ -163,7 +163,7 @@ siteRouter.get('/stats', (_req, res) => {
  * 需要完整核对时用 GET /api/admin/photos/health。
  */
 function sampleMissingFiles(limit = 60) {
-  const rows = all('SELECT slug, file_base FROM photo ORDER BY id DESC LIMIT ?', [limit]);
+  const rows = all('SELECT slug, file_base FROM photo WHERE deleted_at IS NULL ORDER BY id DESC LIMIT ?', [limit]);
   const missing = [];
   for (const r of rows) {
     const base = r.file_base || r.slug;

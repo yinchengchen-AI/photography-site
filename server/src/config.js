@@ -82,6 +82,9 @@ export const config = {
   },
   lqipWidth: 20,
 
+  /** 回收站保留天数：软删除超过此时长的条目由定时维护任务彻底删除（含磁盘文件） */
+  trashRetentionDays: int('TRASH_RETENTION_DAYS', 30),
+
   /** 是否信任反向代理传来的 X-Forwarded-For（Nginx 在前面时为 true） */
   trustProxy: process.env.TRUST_PROXY === '1',
 };

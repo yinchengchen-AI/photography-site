@@ -31,7 +31,7 @@ const SELECT_BASE = `
   SELECT a.*,
          cp.slug AS cover_slug,
          (SELECT COUNT(*) FROM photo p
-           WHERE p.album_id = a.id AND p.status = 'published') AS photo_count
+           WHERE p.album_id = a.id AND p.status = 'published' AND p.deleted_at IS NULL) AS photo_count
     FROM album a
     LEFT JOIN photo cp ON cp.id = a.cover_photo_id
 `;
@@ -132,7 +132,7 @@ export function reorderAlbums(ids) {
 
 export function countPhotosInAlbum(albumId) {
   return one(
-    `SELECT COUNT(*) AS n FROM photo WHERE album_id = ? AND status = 'published'`,
+    `SELECT COUNT(*) AS n FROM photo WHERE album_id = ? AND status = 'published' AND deleted_at IS NULL`,
     [albumId]
   )?.n ?? 0;
 }
