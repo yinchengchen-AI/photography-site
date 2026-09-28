@@ -43,12 +43,13 @@ photography-site/
 │   │   │   ├── create-admin.js  # 创建/重置管理员
 │   │   │   └── regenerate.js    # 重建 LQIP 样式表
 │   │   ├── models/              # 数据访问层 —— 唯一写 SQL 的地方
-│   │   ├── services/            # imaging.js（图片处理）、storage.js（存储抽象）、rebuild.js
+│   │   ├── services/            # imaging.js（图片处理）、storage.js（存储抽象）、rebuild.js、trash.js（回收站）
 │   │   ├── lib/                 # password.js（scrypt）、session.js、ratelimit.js、audit.js、validate.js
 │   │   ├── middleware/          # auth.js（鉴权三道关）、errors.js
 │   │   ├── routes/              # pages.js（前台 SSR）、auth.js、admin/（后台 API）
 │   │   └── views-helpers.js     # Markdown 渲染、路径拼接、格式化
 │   ├── views/                   # EJS 模板（index / gallery / about / journal / post / 404 / error）
+│   │   └── partials/            # head / foot / shot-grid 等；shot-grid.ejs 是画廊 SSR 与 ?partial=1 片段共用的唯一作品卡模板
 │   ├── public/admin/            # 后台前端（admin.js 单页应用 + admin.css + index.html）
 │   └── data/                    # SQLite 数据库 + 上传暂存（不进版本库，绝不 rsync 覆盖线上）
 │
@@ -59,7 +60,7 @@ photography-site/
 │   └── lqip.css                 # ⚠️ 自动生成（npm run regen），勿手改
 │
 ├── scripts/
-│   ├── main.js                  # 前台交互层（显影、灯箱、筛选、取景器光标等 9 个模块）
+│   ├── main.js                  # 前台交互层（显影、灯箱、画廊筛选与无缝加载、胶片条、取景器光标等 9 个模块）
 │   ├── prepare-assets.py        # 原始素材 → 多尺寸 JPEG + LQIP（离线批处理）
 │   ├── crop-ai-label.py         # 裁掉生成图底部的 AI 标识（⚠️ 非幂等，每次运行再裁 9%）
 │   ├── build-lqip-css.py        # assets/lqip.json → styles/lqip.css
@@ -110,9 +111,9 @@ Python 离线脚本需要 `pip install Pillow`，仅用于一次性素材批处�
 
 ### 路由划分
 
-- `routes/pages.js`：前台五页 SSR（`/`、`/gallery`、`/about`、`/journal`、`/journal/:slug`），外加旧静态地址（`/gallery.html` 等）的 301 兼容跳转。
+- `routes/pages.js`：前台五页 SSR（`/`、`/gallery`、`/about`、`/journal`、`/journal/:slug`），外加旧静态地址（`/gallery.html` 等）的 301 兼容跳转。**画廊服务端分页**：每页 60 张（`?page=N&cat=X`）；`?partial=1` 时只渲染 `partials/shot-grid.ejs` 回 JSON（网格 HTML + 分页元信息），供前端无缝加载与筛选切换。**改作品卡结构只改 `shot-grid.ejs`**——SSR 与片段共用这一份，改别处必然走岔。
 - `routes/auth.js`：登录 / 登出 / 改密 / 初始化管理员。
-- `routes/admin/`：photos.js、albums.js、posts.js、site.js —— 每个文件开头注释里有完整的 REST 端点清单。
+- `routes/admin/`：photos.js、albums.js、posts.js、site.js —— 每个文件开头注释里有完整的 REST 端点清单（含回收站 `/trash`、`/:id/restore`、`?hard=1` 与批量 `POST /photos/batch`）。
 - 后台 API 挂在 `/api/admin/*`，一律挂 `requireAuth`；写操作再过 `requireCsrf`。
 - 未登录访问 API 返回 **401 JSON**（不是跳转到 HTML）。
 
@@ -121,12 +122,13 @@ Python 离线脚本需要 `pip install Pillow`，仅用于一次性素材批处�
 - 数据库文件：`server/data/cms.sqlite`（WAL 模式，`foreign_keys=ON`）。
 - 时间统一存 ISO-8601 UTC 字符串；状态用 CHECK 约束枚举（`draft/published/archived`）；外键显式写 ON DELETE 行为。
 - **图片文件不进数据库**：数据库只存 `file_base` + 元数据，磁盘文件按 `{slug}.jpg / -md.jpg / -sm.jpg` 推导。改 slug 会同步重命名磁盘文件；换图保留 slug（URL 与缓存不失效）。
-- SQL 只出现在 `models/`；`db/index.js` 提供 `all/one/run/scalar/tx` 薄封装与事务包装（回调抛错即回滚）。
+- SQL 只出现在 `models/`；`db/index.js` 提供 `all/one/run/scalar/tx` 薄封装与事务包装（回调抛错即回滚，**不支持嵌套事务**）。
 - **迁移文件一旦应用过就不许再改**（checksum 校验会直接报错），要改结构就新增 `00N_xxx.sql`。
+- **软删除（迁移 002）**：`photo` / `post` 有 `deleted_at`，模型层查询默认过滤回收站条目（回收站专用查询走 `listTrashedPhotos` / `listTrashedPosts`），所以前台路由对软删除零感知。软删除条目**仍占用 slug**（UNIQUE 不含 deleted_at），防止恢复后撞名。「软删除 / 恢复 / 彻底删除 / 到期清理」四个动作只实现在 `services/trash.js`——后台路由（人点按钮）与定时任务（到期清理）两条调用路径共用同一份顺序与事务边界，不要在路由里另写一套。
 
 ### 图片管线
 
-`services/imaging.js`：管理员上传一张原图 → 自动产出三档尺寸（1600/1000/560px 长边，q82/80/78）+ 20px LQIP（高斯模糊 data-URI）+ EXIF 提取（机身/镜头/焦距/光圈/快门/ISO/日期，GPS 坐标刻意不落库）。产出规格与 `scripts/prepare-assets.py` 完全一致，两条路径产出的图在前台表现相同。上传暂存在 `data/uploads/`，处理完即删；残留由每 30 分钟一次的定时维护任务清理（只删超过 1 小时的文件），`POST /api/admin/site/rebuild` 也会顺手清理超过 5 分钟的暂存残留。
+`services/imaging.js`：管理员上传一张原图 → 自动产出三档尺寸（1600/1000/560px 长边，q82/80/78）+ 20px LQIP（高斯模糊 data-URI）+ EXIF 提取（机身/镜头/焦距/光圈/快门/ISO/日期，GPS 坐标刻意不落库）。产出规格与 `scripts/prepare-assets.py` 完全一致，两条路径产出的图在前台表现相同。上传暂存在 `data/uploads/`，处理完即删；残留由每 30 分钟一次的定时维护任务清理（只删超过 1 小时的文件），`POST /api/admin/site/rebuild` 也会顺手清理超过 5 分钟的暂存残留。同一个 30 分钟定时任务还负责**回收站到期清理**：`deleted_at` 早于 `now - TRASH_RETENTION_DAYS`（默认 30 天）的条目被彻底删除并清磁盘文件，审计 actor 记 `system`。
 
 ### 存储抽象
 
@@ -203,3 +205,6 @@ sudo systemctl restart photography-cms && sudo systemctl reload nginx
 4. **重跑 `crop-ai-label.py`**：它**不是幂等的**，每次运行会再裁掉底部 9%；处理自己拍的无水印照片时把 `BOTTOM_CUT` 改成 0。
 5. **Node 版本**：必须 ≥ 22.5（`node:sqlite`），否则起不来。
 6. **改 photo.slug 的代价**：slug 即磁盘文件基准名，改它会重命名全部派生文件；已上线的照片不应改 slug。
+7. **删除是软删除**：`DELETE /api/admin/photos/:id` 默认进回收站、**磁盘文件保留**；物理删除必须 `?hard=1` 且仅限回收站条目（否则 409）。批量删除（`POST /photos/batch`）同样走软删除。
+8. **恢复 ≠ 还原**：回收站恢复只清 `deleted_at`；封面引用与首页推荐位在软删除那一刻已置空且**不**自动还原——这是有意为之，避免恢复出过时引用。
+9. **批量软删除后的 LQIP 重建**：`trashPhoto` 支持 `{ rebuild: false }`，整批结束由调用方统一 `rebuildLqip` 一次——逐张重建会把样式表刷 N 遍。

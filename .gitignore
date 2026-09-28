@@ -28,3 +28,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# ── 工具运行产物（AI 代理与浏览器自动化的本地状态，不进版本库）────────
+.omc/
+.playwright-mcp/
