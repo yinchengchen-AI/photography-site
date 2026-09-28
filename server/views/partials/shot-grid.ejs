@@ -1,0 +1,31 @@
+<%# 画廊网格片段：SSR 首屏与 ?partial=1 无缝加载共用同一份模板，
+    保证两种方式渲染出的卡片结构完全一致（灯箱、显影、筛选都依赖它）。 %>
+<% photos.forEach((p, i) => { %>
+<article class="shot reveal" data-cat="<%= p.albumSlug %>" style="--i:<%= i % 6 %>">
+  <a class="shot__link" href="<%= p.src %>" data-lightbox-item
+     data-slug="<%= p.slug %>" data-title="<%= p.title %>" data-cat-label="<%= p.albumName %>"
+     data-caption="<%= p.caption %>"
+     data-camera="<%= p.camera %>" data-lens="<%= p.lens %>" data-focal="<%= p.focal %>"
+     data-aperture="<%= p.aperture %>" data-shutter="<%= p.shutter %>" data-iso="<%= p.iso %>"
+     data-date="<%= p.shotDate %>" data-place="<%= p.place %>">
+    <div class="shot__frame develop" data-develop data-lqip="<%= p.slug %>" style="--ar: <%= p.ar %>">
+      <img data-src="<%= p.src %>" data-srcset="<%= p.srcset %>"
+           sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+           width="<%= p.width %>" height="<%= p.height %>"
+           loading="lazy" decoding="async" alt="<%= p.altText %>">
+      <!-- 无 JS 兜底 -->
+      <noscript><img src="<%= p.src %>" srcset="<%= p.srcset %>"
+           sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
+           width="<%= p.width %>" height="<%= p.height %>"
+           decoding="async" alt="<%= p.altText %>"></noscript>
+    </div>
+    <div class="shot__meta">
+      <div>
+        <h3 class="shot__title"><%= p.title %></h3>
+        <p class="shot__exif"><%= p.exifLine %></p>
+      </div>
+      <p class="shot__cat"><%= p.albumName || '未分类' %></p>
+    </div>
+  </a>
+</article>
+<% }) %>

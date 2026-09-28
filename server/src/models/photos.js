@@ -163,6 +163,17 @@ export function listForLqip() {
   );
 }
 
+/** 已发布作品的拍摄年份区间（画廊页眉展示用），无数据返回 null */
+export function publishedYearRange() {
+  const row = one(
+    `SELECT MIN(substr(shot_date, 1, 4)) AS y0, MAX(substr(shot_date, 1, 4)) AS y1
+       FROM photo
+      WHERE status = 'published' AND deleted_at IS NULL AND shot_date != ''`
+  );
+  if (!row?.y0) return null;
+  return { min: row.y0, max: row.y1 };
+}
+
 /** 后台首页统计（不含回收站；回收站单独计数） */
 export function photoStats() {
   const byStatus = all('SELECT status, COUNT(*) AS n FROM photo WHERE deleted_at IS NULL GROUP BY status');

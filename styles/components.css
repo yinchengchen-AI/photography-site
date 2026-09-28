@@ -1918,3 +1918,76 @@
     flex: 1 1 auto;
   }
 }
+
+/* ── 灯箱：缩放与手势 ──────────────────────────────────────────────────
+   缩放/平移的 transform 作用在 figure 上（显影动效在 img 上，互不干扰）。
+   跟手拖拽期间 JS 会把 transition 临时置为 none，松手回弹才走过渡。 */
+.lightbox__figure {
+  transition: transform 200ms var(--ease-out), opacity 200ms var(--ease-out);
+  /* 接管全部触摸手势：双指捏合不再缩放页面，下拉不再触发刷新 */
+  touch-action: none;
+}
+
+/* 缩放态：舞台压到信息面板之上，面板淡出避免文字叠在放大画面上 */
+.lightbox.is-zoomed .lightbox__stage { z-index: 2; }
+.lightbox.is-zoomed .lightbox__meta {
+  opacity: 0.15;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-out);
+}
+
+.lightbox.is-zoomed .lightbox__figure { cursor: grab; }
+
+/* ── 胶片条：箭头与桌面拖拽 ──────────────────────────────────────────── */
+.strip-wrap { position: relative; }
+
+.strip__arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--color-line);
+  background: rgba(11, 10, 9, 0.82);
+  backdrop-filter: blur(8px);
+  color: var(--color-text);
+  font-size: 16px;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+.strip__arrow--prev { left: calc(var(--gutter) * -0.5); }
+.strip__arrow--next { right: calc(var(--gutter) * -0.5); }
+.strip__arrow:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+.strip__arrow:disabled { opacity: 0.25; cursor: default; }
+
+/* 拖拽滚动时的反馈；img 的 draggable=false 与这行一起压住原生拖图 */
+.strip.is-dragging { cursor: grabbing; user-select: none; scroll-snap-type: none; }
+.strip img { -webkit-user-drag: none; }
+
+@media (hover: none) {
+  /* 触屏靠原生滑动，箭头只会占画面 */
+  .strip__arrow { display: none; }
+}
+
+/* ── 画廊：加载更多 ──────────────────────────────────────────────────── */
+.gallery-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-7) 0 var(--space-5);
+}
+.gallery-more__link {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--ls-wide);
+  color: var(--color-muted);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  padding: var(--space-3) var(--space-6);
+  transition: border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+.gallery-more__link:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+/* 无缝加载/筛选进行中：网格整体降透明度给出反馈，不清空避免跳动 */
+.gallery[aria-busy="true"] { opacity: 0.55; transition: opacity 160ms var(--ease-out); }

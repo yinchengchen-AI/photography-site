@@ -68,28 +68,46 @@ pagesRouter.get('/', (req, res) => {
 
 /* ── 画廊 ─────────────────────────────────────────────────────────────── */
 
-pagesRouter.get('/gallery', (req, res) => {
+const GALLERY_PAGE_SIZE = 60;
+
+pagesRouter.get('/gallery', (req, res, next) => {
   const s = req.site.settings;
   const albums = Albums.listAlbumsWithCounts();
 
   const requested = String(req.query.cat || 'all');
   const valid = albums.some((a) => a.slug === requested);
   const activeCat = valid ? requested : 'all';
+  const activeAlbum = activeCat === 'all' ? null : albums.find((a) => a.slug === activeCat);
 
-  const all = Photos.listPhotos({ status: 'published', limit: 500 });
-  const photos = (activeCat === 'all' ? all : all.filter((p) => p.albumSlug === activeCat)).map(
-    photoView
-  );
+  // 每页 60 张：首屏 SSR 一页保住 SEO 与无 JS 可用性，
+  // 其余由前端滚动到底时按页取回片段（?partial=1，见下）
+  const filter = { status: 'published', albumId: activeAlbum?.id };
+  const total = Photos.countPhotos(filter);
+  const totalPages = Math.max(1, Math.ceil(total / GALLERY_PAGE_SIZE));
+  const page = Math.max(1, Math.min(parseInt(req.query.page, 10) || 1, totalPages));
+  const photos = Photos.listPhotos({
+    ...filter,
+    limit: GALLERY_PAGE_SIZE,
+    offset: (page - 1) * GALLERY_PAGE_SIZE,
+  }).map(photoView);
+
+  // 无缝加载/筛选的片段请求：只回网格 HTML 与分页元信息，不整页渲染
+  if (req.query.partial === '1') {
+    return res.render('partials/shot-grid', { photos }, (err, html) => {
+      if (err) return next(err);
+      res.json({ ok: true, html, page, totalPages, total });
+    });
+  }
 
   // 年份区间由作品数据推导，不写死
-  const years = all
-    .map((p) => Number(String(p.shotDate).slice(0, 4)))
-    .filter((n) => Number.isFinite(n) && n > 1900);
-  const yearRange = years.length
-    ? `${Math.min(...years)} — ${Math.max(...years)}`
+  const years = Photos.publishedYearRange();
+  const yearRange = years
+    ? `${years.min} — ${years.max}`
     : `${new Date().getFullYear()}`;
 
-  const label = activeCat === 'all' ? '全部作品' : albums.find((a) => a.slug === activeCat)?.name || '作品';
+  const label = activeAlbum?.name || '全部作品';
+  // 「全部」角标要显示总量而不是当前页数量
+  const totalAll = Photos.countPhotos({ status: 'published' });
 
   res.render('gallery', {
     title: siteTitle(s, `画廊 · ${label}`),
@@ -99,6 +117,10 @@ pagesRouter.get('/gallery', (req, res) => {
     photos,
     activeCat,
     yearRange,
+    page,
+    totalPages,
+    total,
+    totalAll,
   });
 });
 

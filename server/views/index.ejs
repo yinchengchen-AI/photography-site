@@ -137,8 +137,10 @@
     </div>
 
     <div class="container">
-      <div class="strip">
-        <% featured.forEach((p) => { %>
+      <div class="strip-wrap" data-strip-wrap>
+        <button class="strip__arrow strip__arrow--prev" type="button" data-strip-prev aria-label="向左滚动">←</button>
+        <div class="strip" data-strip>
+          <% featured.forEach((p) => { %>
         <article class="strip__item">
           <a class="strip__item-link" href="/gallery?cat=<%= p.albumSlug %>" data-lightbox-item
              data-slug="<%= p.slug %>" data-title="<%= p.title %>"
@@ -151,7 +153,7 @@
               <img data-src="<%= p.src %>" data-srcset="<%= p.srcset %>"
                    sizes="(max-width: 900px) 70vw, 26vw"
                    width="<%= p.width %>" height="<%= p.height %>"
-                   loading="lazy" decoding="async" alt="<%= p.altText %>">
+                   loading="lazy" decoding="async" draggable="false" alt="<%= p.altText %>">
               <!-- 无 JS 兜底 -->
               <noscript><img src="<%= p.src %>" srcset="<%= p.srcset %>"
                    sizes="(max-width: 900px) 70vw, 26vw"
@@ -162,6 +164,8 @@
           </a>
         </article>
         <% }) %>
+        </div>
+        <button class="strip__arrow strip__arrow--next" type="button" data-strip-next aria-label="向右滚动">→</button>
       </div>
     </div>
   </section>

@@ -94,6 +94,23 @@
     drawer.addEventListener("click", function (e) {
       if (e.target.closest("a")) setOpen(false);
     });
+
+    // 焦点陷阱：抽屉打开时 Tab 只在抽屉链接与开关按钮之间循环，
+    // 不许落到被抽屉盖住的页面内容上
+    doc.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab" || !drawer.classList.contains("is-open")) return;
+      var focusables = $$("a[href], button:not(:disabled)", drawer);
+      if (!focusables.length) return;
+      var first = toggle; // 开关按钮是抽屉的「门框」，参与循环
+      var last = focusables[focusables.length - 1];
+      if (e.shiftKey && doc.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && doc.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
   }
 
   /* ======================================================================
@@ -177,30 +194,36 @@
     developFrame(frame, img);
   }
 
-  function initDevelop() {
-    var frames = $$("[data-develop]");
-    if (!frames.length) return;
+  /* 观察器做成可复用的：画廊无缝加载/筛选会往 DOM 里追加新卡片，
+     那些节点不在首次扫描里，需要重新挂观察才会显影。 */
+  var frameObserver = null;
 
+  function observeFrames(frames) {
+    if (!frames.length) return;
     if (!supportsIO || prefersReduce()) {
       frames.forEach(loadFrame);
       return;
     }
-
-    var io = new IntersectionObserver(
-      function (entries) {
-        entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          io.unobserve(entry.target);
-          loadFrame(entry.target);
-        });
-      },
-      // 提前一屏开始加载，滚动到跟前时已经准备好，动效才能连贯
-      { rootMargin: "400px 0px", threshold: 0 }
-    );
-
+    if (!frameObserver) {
+      frameObserver = new IntersectionObserver(
+        function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            frameObserver.unobserve(entry.target);
+            loadFrame(entry.target);
+          });
+        },
+        // 提前一屏开始加载，滚动到跟前时已经准备好，动效才能连贯
+        { rootMargin: "400px 0px", threshold: 0 }
+      );
+    }
     frames.forEach(function (frame) {
-      io.observe(frame);
+      if (!frame.dataset.developState) frameObserver.observe(frame);
     });
+  }
+
+  function initDevelop() {
+    observeFrames($$("[data-develop]"));
   }
 
   /* ======================================================================
@@ -218,72 +241,233 @@
   }
 
   /* ======================================================================
-     06 画廊筛选
+     05b 胶片条：桌面拖拽 + 箭头
+     --------------------------------------------------------------------
+     触屏天然会滑，桌面端鼠标拖不动横向滚动条是个明显的体验缺口。
+     拖拽用 Pointer Events；拖拽后松手跟出的那次 click 必须拦掉，
+     否则用户只是想滚动却开了一张灯箱。
      ====================================================================== */
 
-  function initFilters() {
-    var bar = $("[data-filter-bar]");
-    var gallery = $("[data-gallery]");
-    if (!bar || !gallery) return;
+  function initStrip() {
+    var wrap = $("[data-strip-wrap]");
+    if (!wrap) return;
+    var strip = $("[data-strip]", wrap);
+    var prev = $("[data-strip-prev]", wrap);
+    var next = $("[data-strip-next]", wrap);
+    if (!strip || !prev || !next) return;
 
-    var shots = $$("[data-cat]", gallery);
-    var buttons = $$(".filter", bar);
-    var empty = $("[data-gallery-empty]");
-    var url = new URL(window.location.href);
-
-    // 统计各分类数量并写进按钮角标
-    buttons.forEach(function (btn) {
-      var cat = btn.dataset.filter;
-      var badge = btn.querySelector(".filter__count");
-      if (!badge) return;
-      badge.textContent =
-        cat === "all"
-          ? String(shots.length)
-          : String(shots.filter(function (s) {
-              return s.dataset.cat === cat;
-            }).length);
-    });
-
-    function apply(cat, animate) {
-      var shown = 0;
-
-      shots.forEach(function (shot, i) {
-        var match = cat === "all" || shot.dataset.cat === cat;
-        shot.classList.toggle("is-filtered-out", !match);
-        if (!match) return;
-        shown += 1;
-        if (animate) {
-          // 重新走一遍入场，让筛选结果有节奏地浮现，而不是硬切
-          shot.classList.remove("is-in");
-          shot.style.setProperty("--i", String(i % 6));
-          afterPaint(function () {
-            shot.classList.add("is-in");
-          });
-        }
-      });
-
-      buttons.forEach(function (btn) {
-        btn.setAttribute("aria-pressed", String(btn.dataset.filter === cat));
-      });
-
-      if (empty) empty.hidden = shown !== 0;
-
-      url.searchParams.set("cat", cat);
-      window.history.replaceState({}, "", url);
+    function syncArrows() {
+      var max = strip.scrollWidth - strip.clientWidth;
+      // 内容不足一屏时箭头没有意义，整体隐藏
+      var noOverflow = max <= 1;
+      prev.hidden = next.hidden = noOverflow;
+      if (noOverflow) return;
+      prev.disabled = strip.scrollLeft <= 0;
+      next.disabled = strip.scrollLeft >= max - 1;
     }
 
-    buttons.forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        apply(btn.dataset.filter, !prefersReduce());
-      });
+    prev.addEventListener("click", function () {
+      strip.scrollBy({ left: -strip.clientWidth * 0.8, behavior: prefersReduce() ? "auto" : "smooth" });
+    });
+    next.addEventListener("click", function () {
+      strip.scrollBy({ left: strip.clientWidth * 0.8, behavior: prefersReduce() ? "auto" : "smooth" });
+    });
+    strip.addEventListener("scroll", syncArrows, { passive: true });
+    window.addEventListener("resize", syncArrows);
+    // 图片是异步加载的，内容宽度会变，等全部就绪后再校一次
+    window.addEventListener("load", syncArrows);
+    syncArrows();
+
+    // 桌面鼠标拖拽滚动；触屏走原生滑动，不需要这套
+    if (!mqPrecise.matches) return;
+
+    var drag = null;
+    strip.addEventListener("pointerdown", function (e) {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      drag = { x: e.clientX, left: strip.scrollLeft, moved: false };
+      strip.setPointerCapture(e.pointerId);
+    });
+    strip.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) > 6) {
+        drag.moved = true;
+        strip.classList.add("is-dragging");
+      }
+      if (drag.moved) strip.scrollLeft = drag.left - dx;
     });
 
-    // 支持 /gallery.html?cat=street 直达某个分类，方便分享单一系列
-    var initial = url.searchParams.get("cat");
-    var valid = buttons.some(function (b) {
-      return b.dataset.filter === initial;
+    function suppressClick(e) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+
+    function endDrag() {
+      if (!drag) return;
+      if (drag.moved) {
+        // 松手紧跟的那次 click 是拖拽的尾巴，不是点图 —— 拦掉，灯箱不开
+        strip.addEventListener("click", suppressClick, { capture: true, once: true });
+      }
+      strip.classList.remove("is-dragging");
+      drag = null;
+    }
+    strip.addEventListener("pointerup", endDrag);
+    strip.addEventListener("pointercancel", endDrag);
+  }
+
+  /* ======================================================================
+     06 画廊筛选与无缝加载
+     --------------------------------------------------------------------
+     筛选与分页都在服务端切片（?cat= & ?page=），前端拿 ?partial=1 的
+     网格片段回来替换/追加。这样：
+       · 任何筛选状态都有可分享的 URL（pushState 维护，前进后退可用）
+       · 无 JS 时筛选按钮是摆设，但「加载更多」是普通链接，照样能翻页
+       · 灯箱只认识 DOM 里已加载的卡片，语义始终一致
+     ====================================================================== */
+
+  function initGallery() {
+    var bar = $("[data-filter-bar]");
+    var gallery = $("[data-gallery]");
+    if (!gallery) return;
+
+    var empty = $("[data-gallery-empty]");
+    var moreNav = $("[data-gallery-more]");
+    var loading = false;
+
+    function state() {
+      return {
+        cat: gallery.dataset.cat || "all",
+        page: Number(gallery.dataset.page) || 1,
+        totalPages: Number(gallery.dataset.totalPages) || 1,
+      };
+    }
+
+    /* 渲染「加载更多」区域：还有下一页时放链接（JS 拦截成 fetch，无 JS 照样工作） */
+    function renderMore() {
+      if (!moreNav) return;
+      var st = state();
+      if (st.page >= st.totalPages) {
+        moreNav.innerHTML = "";
+        return;
+      }
+      moreNav.innerHTML =
+        '<a class="gallery-more__link" href="/gallery?cat=' + encodeURIComponent(st.cat) +
+        "&page=" + (st.page + 1) + '" data-gallery-next>加载更多（' + st.page + " / " +
+        st.totalPages + "）</a>";
+    }
+
+    function syncPressed() {
+      var st = state();
+      if (!bar) return;
+      $$(".filter", bar).forEach(function (btn) {
+        btn.setAttribute("aria-pressed", String(btn.dataset.filter === st.cat));
+      });
+    }
+
+    /* 取一页片段。mode = replace（筛选切换）| append（加载更多） */
+    function loadPage(cat, page, mode, done) {
+      if (loading) return;
+      loading = true;
+      gallery.setAttribute("aria-busy", "true");
+
+      fetch("/gallery?cat=" + encodeURIComponent(cat) + "&page=" + page + "&partial=1")
+        .then(function (res) {
+          if (!res.ok) throw new Error("加载失败（" + res.status + "）");
+          return res.json();
+        })
+        .then(function (data) {
+          if (mode === "replace") {
+            gallery.innerHTML = data.html;
+            // 替换后回到顶部，不然用户盯着半空的中段看
+            window.scrollTo({ top: 0, behavior: prefersReduce() ? "auto" : "smooth" });
+          } else {
+            gallery.insertAdjacentHTML("beforeend", data.html);
+          }
+          gallery.dataset.cat = cat;
+          gallery.dataset.page = String(data.page);
+          gallery.dataset.totalPages = String(data.totalPages);
+
+          // 新插入的卡片：重新挂显影观察、重播入场
+          var fresh = $$("[data-develop]", gallery).filter(function (f) {
+            return !f.dataset.developState;
+          });
+          fresh.forEach(function (f, i) {
+            var shot = f.closest(".shot");
+            if (shot && !prefersReduce()) {
+              shot.classList.remove("is-in");
+              shot.style.setProperty("--i", String(i % 6));
+              afterPaint(function () {
+                shot.classList.add("is-in");
+              });
+            }
+          });
+          observeFrames(fresh);
+
+          if (empty) empty.hidden = data.total !== 0;
+          renderMore();
+          syncPressed();
+          loading = false;
+          gallery.removeAttribute("aria-busy");
+          if (done) done();
+        })
+        .catch(function () {
+          loading = false;
+          gallery.removeAttribute("aria-busy");
+        });
+    }
+
+    /* 切换筛选：replace 网格 + pushState（前进后退可恢复） */
+    function applyCat(cat, push) {
+      if (cat === state().cat && gallery.children.length) return;
+      loadPage(cat, 1, "replace", function () {
+        if (!push) return;
+        var url = new URL(window.location.href);
+        if (cat === "all") url.searchParams.delete("cat");
+        else url.searchParams.set("cat", cat);
+        url.searchParams.delete("page"); // 翻页不进历史，只有筛选进
+        window.history.pushState({}, "", url);
+      });
+    }
+
+    if (bar) {
+      $$(".filter", bar).forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          applyCat(btn.dataset.filter, true);
+        });
+      });
+    }
+
+    // 「加载更多」点击拦截为 fetch；href 保留给无 JS 与「新标签打开」
+    if (moreNav) {
+      moreNav.addEventListener("click", function (e) {
+        var link = e.target.closest("[data-gallery-next]");
+        if (!link) return;
+        e.preventDefault();
+        var st = state();
+        loadPage(st.cat, st.page + 1, "append");
+      });
+    }
+
+    // 滚动到底自动加载（IO 可用时）；观察 moreNav 里的链接，它在就不停加载
+    if (supportsIO && moreNav) {
+      var moreIO = new IntersectionObserver(
+        function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting || loading) return;
+            var st = state();
+            if (st.page < st.totalPages) loadPage(st.cat, st.page + 1, "append");
+          });
+        },
+        { rootMargin: "600px 0px", threshold: 0 }
+      );
+      moreIO.observe(moreNav);
+    }
+
+    // 浏览器前进/后退：恢复 URL 里的筛选状态
+    window.addEventListener("popstate", function () {
+      var cat = new URL(window.location.href).searchParams.get("cat") || "all";
+      applyCat(cat, false);
     });
-    if (initial && valid && initial !== "all") apply(initial, false);
   }
 
   /* ======================================================================
@@ -306,8 +490,7 @@
 
   function initLightbox() {
     var box = $("#lightbox");
-    var items = $$("[data-lightbox-item]");
-    if (!box || !items.length) return;
+    if (!box || !$$("[data-lightbox-item]").length) return;
 
     var figure = $(".lightbox__figure", box);
     var img = $(".lightbox__img", box);
@@ -318,10 +501,68 @@
     var elExif = $("[data-lb-exif]", box);
     var btnPrev = $("[data-lb-prev]", box);
     var btnNext = $("[data-lb-next]", box);
+    var btnFs = $("[data-lb-fs]", box);
 
     var index = -1;
     var lastFocused = null;
     var scrollLock = 0;
+
+    /* items 每次用到都重新收集：画廊的无缝加载会往网格里追加新照片，
+       缓存一份静态列表会让后加载的照片永远进不了灯箱。 */
+    function collectItems() {
+      return $$("[data-lightbox-item]");
+    }
+
+    /* ── 缩放状态 ──────────────────────────────────────────────────────
+       transform 统一作用在 figure 上（origin 固定中心），
+       dblclick / pinch / 单指平移都读写同一份 zoom，不会互相打架。 */
+    var zoom = { scale: 1, x: 0, y: 0 };
+
+    function applyZoom() {
+      figure.style.transform =
+        "translate(" + zoom.x + "px, " + zoom.y + "px) scale(" + zoom.scale + ")";
+      box.classList.toggle("is-zoomed", zoom.scale > 1);
+    }
+
+    function resetZoom() {
+      zoom = { scale: 1, x: 0, y: 0 };
+      figure.style.transform = "";
+      figure.style.opacity = "";
+      figure.style.transition = "";
+      box.classList.remove("is-zoomed");
+    }
+
+    /* 双击/双指点按放大到 2.5x，并以点击点为不动点：
+       screenPos = center + scale·local + t，令点击点前后屏幕坐标相同，解出 t。 */
+    function toggleZoomAt(clientX, clientY) {
+      if (zoom.scale > 1) {
+        resetZoom();
+        return;
+      }
+      var rect = figure.getBoundingClientRect();
+      var cx = clientX - (rect.left + rect.width / 2);
+      var cy = clientY - (rect.top + rect.height / 2);
+      var s = 2.5;
+      zoom.scale = s;
+      zoom.x = cx * (1 - s);
+      zoom.y = cy * (1 - s);
+      applyZoom();
+    }
+
+    /* ── 深链 ?photo=<slug> ─────────────────────────────────────────────
+       打开灯箱 = pushState 一条带参记录，翻页 = replaceState 原地改 slug，
+       因此「后退」的语义始终是关闭灯箱而不是往回翻 —— 与系统相册一致。 */
+    function urlWithPhoto(slug) {
+      var url = new URL(window.location.href);
+      if (slug) url.searchParams.set("photo", slug);
+      else url.searchParams.delete("photo");
+      return url;
+    }
+
+    function currentSlug() {
+      var el = collectItems()[index];
+      return el ? el.dataset.slug : null;
+    }
 
     function lockScroll() {
       // 补偿滚动条宽度，否则开灯箱时页面会整体横移一下
@@ -336,6 +577,7 @@
     }
 
     function preload(i) {
+      var items = collectItems();
       var el = items[(i + items.length) % items.length];
       if (!el) return;
       var pre = new Image();
@@ -358,9 +600,13 @@
     }
 
     function show(i) {
+      var items = collectItems();
+      if (!items.length) return;
       index = (i + items.length) % items.length;
       var el = items[index];
       var slug = el.dataset.slug;
+
+      resetZoom(); // 翻页/换图时还原缩放，下一张从完整画面开始
 
       if (elTitle) elTitle.textContent = el.dataset.title || "";
       if (elCat) elCat.textContent = el.dataset.catLabel || "";
@@ -402,37 +648,59 @@
       preload(index - 1);
     }
 
-    function open(el) {
+    function open(el, opts) {
+      opts = opts || {};
       lastFocused = doc.activeElement;
       lockScroll();
       box.classList.add("is-open");
       box.setAttribute("aria-hidden", "false");
-      show(items.indexOf(el));
+      show(collectItems().indexOf(el));
+      // 深链：打开时把 ?photo=<slug> 推进历史，分享/刷新都停在这一张
+      if (!opts.fromHistory && currentSlug()) {
+        window.history.pushState({ lightbox: true }, "", urlWithPhoto(currentSlug()));
+      }
       afterPaint(function () {
         var target = btnNext && !btnNext.disabled ? btnNext : $("[data-lb-close]", box);
         if (target) target.focus();
       });
     }
 
-    function close() {
+    /** 真正执行关闭（不碰历史记录），popstate 与无历史场景共用 */
+    function closeDirect() {
       box.classList.remove("is-open");
       box.setAttribute("aria-hidden", "true");
+      if (doc.fullscreenElement === box) doc.exitFullscreen();
+      resetZoom();
       unlockScroll();
       if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
     }
 
+    function close() {
+      // 打开时 push 的那条记录由 back() 消化，popstate 里做真正的关闭。
+      // 若灯箱不是经 pushState 打开的（如 ?photo= 直达），历史里没有对应记录，
+      // 直接关闭并抹掉参数，避免误退到上一页。
+      if (window.history.state && window.history.state.lightbox) {
+        window.history.back();
+        return;
+      }
+      closeDirect();
+      window.history.replaceState({}, "", urlWithPhoto(null));
+    }
+
     function step(delta) {
       show(index + delta);
+      // 翻页原地改写参数：后退键的语义是「关闭灯箱」，不是往回翻
+      if (currentSlug()) window.history.replaceState({ lightbox: true }, "", urlWithPhoto(currentSlug()));
     }
 
     // ── 事件绑定 ────────────────────────────────────────────────────────
-    items.forEach(function (el) {
-      var trigger = el.matches("a, button") ? el : el.querySelector("a, button");
-      if (!trigger) return;
-      trigger.addEventListener("click", function (e) {
-        e.preventDefault();
-        open(el);
-      });
+    // 事件代理而不是逐卡绑定：无缝加载追加的新卡片自动可点，
+    // 首页胶片条与画廊网格共用同一套灯箱
+    doc.addEventListener("click", function (e) {
+      var el = e.target.closest("[data-lightbox-item]");
+      if (!el) return;
+      e.preventDefault();
+      open(el);
     });
 
     box.addEventListener("click", function (e) {
@@ -441,6 +709,46 @@
       if (e.target.closest("[data-lb-next]")) step(1);
       // 点击图片以外的空白区域也可以关闭
       if (e.target === box || e.target.classList.contains("lightbox__stage")) close();
+    });
+
+    // 双击缩放（桌面）；触屏的双击判定在 touchend 里做
+    figure.addEventListener("dblclick", function (e) {
+      e.preventDefault();
+      toggleZoomAt(e.clientX, e.clientY);
+    });
+
+    // 全屏：不支持的浏览器（老 Safari）直接藏掉按钮
+    if (btnFs) {
+      if (!doc.fullscreenEnabled) {
+        btnFs.hidden = true;
+      } else {
+        btnFs.addEventListener("click", function () {
+          if (doc.fullscreenElement) doc.exitFullscreen();
+          else box.requestFullscreen();
+        });
+        doc.addEventListener("fullscreenchange", function () {
+          var on = doc.fullscreenElement === box;
+          btnFs.setAttribute("aria-pressed", String(on));
+          btnFs.setAttribute("aria-label", on ? "退出全屏" : "全屏浏览");
+        });
+      }
+    }
+
+    // 历史前进/后退：URL 带 photo 就开（或切到）那张，不带就关
+    window.addEventListener("popstate", function () {
+      var slug = new URL(window.location.href).searchParams.get("photo");
+      var items = collectItems();
+      if (slug) {
+        var target = null;
+        items.forEach(function (el) {
+          if (el.dataset.slug === slug) target = el;
+        });
+        if (!target) return;
+        if (box.classList.contains("is-open")) show(items.indexOf(target));
+        else open(target, { fromHistory: true });
+        return;
+      }
+      if (box.classList.contains("is-open")) closeDirect();
     });
 
     doc.addEventListener("keydown", function (e) {
@@ -477,26 +785,147 @@
       }
     });
 
-    // 触屏左右滑动翻页
-    var touchX = null;
+    /* ── 触摸手势状态机 ──────────────────────────────────────────────────
+       未缩放：左右滑翻页、下滑跟手关闭（>110px 松手才关，否则回弹）。
+       已缩放：单指平移、双指 pinch 缩放（连带整体拖动）。
+       缩放态下手势语义完全切换，不与翻页/关闭抢手势。 */
+    var gesture = null;
+    var dragY = 0;
+    var lastTap = 0;
+
+    function touchDist(t) {
+      return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    }
+
+    function touchCenter(t) {
+      return [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+    }
+
     box.addEventListener(
       "touchstart",
       function (e) {
-        touchX = e.changedTouches[0].clientX;
+        if (e.touches.length === 2) {
+          var c = touchCenter(e.touches);
+          gesture = {
+            type: "pinch",
+            startDist: touchDist(e.touches),
+            startScale: zoom.scale,
+            baseX: zoom.x,
+            baseY: zoom.y,
+            cx: c[0],
+            cy: c[1],
+          };
+          figure.style.transition = "none"; // 跟手期间不能有过渡，否则像抹了油
+          dragY = 0;
+        } else if (e.touches.length === 1) {
+          gesture = {
+            type: "single",
+            x0: e.touches[0].clientX,
+            y0: e.touches[0].clientY,
+            baseX: zoom.x,
+            baseY: zoom.y,
+            mode: null, // 移动一段后判定：pan（缩放平移）/ drag（下滑关闭）/ swipe（翻页）
+          };
+        }
       },
       { passive: true }
     );
+
+    box.addEventListener(
+      "touchmove",
+      function (e) {
+        if (!gesture) return;
+
+        if (gesture.type === "pinch" && e.touches.length === 2) {
+          e.preventDefault();
+          var c = touchCenter(e.touches);
+          zoom.scale = Math.min(4, Math.max(1, gesture.startScale * (touchDist(e.touches) / gesture.startDist)));
+          // 双指中心移动 = 整体拖动
+          zoom.x = gesture.baseX + (c[0] - gesture.cx);
+          zoom.y = gesture.baseY + (c[1] - gesture.cy);
+          applyZoom();
+          return;
+        }
+
+        if (gesture.type === "single" && e.touches.length === 1) {
+          var dx = e.touches[0].clientX - gesture.x0;
+          var dy = e.touches[0].clientY - gesture.y0;
+
+          if (zoom.scale > 1) {
+            e.preventDefault();
+            zoom.x = gesture.baseX + dx;
+            zoom.y = gesture.baseY + dy;
+            applyZoom();
+            return;
+          }
+
+          if (!gesture.mode) {
+            if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+            gesture.mode = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? "drag" : "none") : "swipe";
+            if (gesture.mode === "drag") figure.style.transition = "none";
+          }
+          if (gesture.mode === "drag") {
+            e.preventDefault();
+            dragY = dy;
+            figure.style.transform = "translateY(" + dy + "px)";
+            figure.style.opacity = String(Math.max(0.35, 1 - dy / 480));
+          }
+        }
+      },
+      { passive: false }
+    );
+
     box.addEventListener(
       "touchend",
       function (e) {
-        if (touchX === null) return;
-        var delta = e.changedTouches[0].clientX - touchX;
-        touchX = null;
-        if (Math.abs(delta) < 56) return;
-        step(delta < 0 ? 1 : -1);
+        if (!gesture) return;
+
+        if (gesture.type === "pinch") {
+          if (e.touches.length >= 2) return; // 还有两根手指按着，继续
+          figure.style.transition = "";
+          if (zoom.scale < 1.08) resetZoom(); // 几乎没放大就弹回去，省一次双击
+          gesture = null;
+          return;
+        }
+
+        var t = e.changedTouches[0];
+        if (gesture.mode === "drag") {
+          figure.style.transition = "";
+          figure.style.opacity = "";
+          if (dragY > 110) {
+            dragY = 0;
+            close();
+          } else {
+            dragY = 0;
+            figure.style.transform = ""; // 回弹（CSS 过渡负责平滑）
+          }
+        } else if (gesture.mode === "swipe") {
+          var dx = t.clientX - gesture.x0;
+          if (Math.abs(dx) > 56) step(dx < 0 ? 1 : -1);
+        } else if (!gesture.mode) {
+          // 几乎没位移 = 点按。触屏不发 dblclick，300ms 内第二次点按视为双击缩放
+          var now = Date.now();
+          if (now - lastTap < 300) {
+            lastTap = 0;
+            toggleZoomAt(t.clientX, t.clientY);
+          } else {
+            lastTap = now;
+          }
+        }
+        gesture = null;
       },
       { passive: true }
     );
+
+    // ?photo=<slug> 直达：分享出去的链接打开就停在这一张
+    var initialSlug = new URL(window.location.href).searchParams.get("photo");
+    if (initialSlug) {
+      var initialTarget = null;
+      collectItems().forEach(function (el) {
+        if (el.dataset.slug === initialSlug) initialTarget = el;
+      });
+      if (initialTarget) open(initialTarget, { fromHistory: true });
+    }
 
     box.setAttribute("aria-hidden", "true");
   }
@@ -613,7 +1042,8 @@
     initReveal();
     initDevelop();
     initMarquee();
-    initFilters();
+    initStrip();
+    initGallery();
     initLightbox();
     initViewfinder();
     initToTop();

@@ -6,7 +6,7 @@
     <div class="container">
       <div class="page-head__top">
         <p class="index-tag">02 — 全部作品</p>
-        <p class="mono-label"><%= photos.length %> 张 · <%= yearRange %></p>
+        <p class="mono-label"><%= total %> 张 · <%= yearRange %></p>
       </div>
       <div class="grid-12" style="align-items: end">
         <div class="page-head__main">
@@ -25,7 +25,7 @@
 
     <div class="filter-bar" data-filter-bar role="group" aria-label="按分类筛选作品">
       <button class="filter" type="button" data-filter="all" aria-pressed="<%= activeCat === 'all' %>">
-        全部 <span class="filter__count"><%= photos.length %></span>
+        全部 <span class="filter__count"><%= totalAll %></span>
       </button>
       <% albums.forEach((a) => { %>
       <button class="filter" type="button" data-filter="<%= a.slug %>" aria-pressed="<%= activeCat === a.slug %>">
@@ -36,42 +36,23 @@
 
     <h2 class="visually-hidden">作品列表</h2>
 
-    <div class="gallery" data-gallery>
-      <% photos.forEach((p, i) => { %>
-      <article class="shot reveal" data-cat="<%= p.albumSlug %>" style="--i:<%= i % 6 %>">
-        <a class="shot__link" href="<%= p.src %>" data-lightbox-item
-           data-slug="<%= p.slug %>" data-title="<%= p.title %>" data-cat-label="<%= p.albumName %>"
-           data-caption="<%= p.caption %>"
-           data-camera="<%= p.camera %>" data-lens="<%= p.lens %>" data-focal="<%= p.focal %>"
-           data-aperture="<%= p.aperture %>" data-shutter="<%= p.shutter %>" data-iso="<%= p.iso %>"
-           data-date="<%= p.shotDate %>" data-place="<%= p.place %>">
-          <div class="shot__frame develop" data-develop data-lqip="<%= p.slug %>" style="--ar: <%= p.ar %>">
-            <img data-src="<%= p.src %>" data-srcset="<%= p.srcset %>"
-                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
-                 width="<%= p.width %>" height="<%= p.height %>"
-                 loading="lazy" decoding="async" alt="<%= p.altText %>">
-            <!-- 无 JS 兜底 -->
-            <noscript><img src="<%= p.src %>" srcset="<%= p.srcset %>"
-                 sizes="(max-width: 620px) 92vw, (max-width: 1200px) 44vw, 29vw"
-                 width="<%= p.width %>" height="<%= p.height %>"
-                 decoding="async" alt="<%= p.altText %>"></noscript>
-          </div>
-          <div class="shot__meta">
-            <div>
-              <h3 class="shot__title"><%= p.title %></h3>
-              <p class="shot__exif"><%= p.exifLine %></p>
-            </div>
-            <p class="shot__cat"><%= p.albumName || '未分类' %></p>
-          </div>
-        </a>
-      </article>
-      <% }) %>
+    <div class="gallery" data-gallery data-page="<%= page %>" data-total-pages="<%= totalPages %>" data-cat="<%= activeCat %>">
+      <%- include('partials/shot-grid', { photos }) %>
     </div>
 
-    <div class="gallery-empty" data-gallery-empty hidden>
+    <div class="gallery-empty" data-gallery-empty<% if (photos.length) { %> hidden<% } %>>
       <strong>这个分类暂时还没有作品</strong>
       <p>换一个分类看看，或者回到「全部」。</p>
     </div>
+
+    <%# 无 JS 时是普通分页链接；有 JS 时被替换成滚动到底自动加载的哨兵 %>
+    <nav class="gallery-more" data-gallery-more aria-label="加载更多作品">
+      <% if (page < totalPages) { %>
+      <a class="gallery-more__link" href="/gallery?cat=<%= activeCat %>&page=<%= page + 1 %>" data-gallery-next>
+        加载更多（<%= page %> / <%= totalPages %>）
+      </a>
+      <% } %>
+    </nav>
   </div>
 
 <%- include('partials/foot') %>
