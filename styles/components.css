@@ -1671,6 +1671,15 @@
   color: var(--color-text);
 }
 
+/* 社交链接尚未填写时用 span 而非 <a href="#">：
+   死链点击会跳到页首，语义上也不是链接。占位态降透明度、去手型。 */
+.footer__pending {
+  font-size: var(--fs-sm);
+  color: var(--color-text-dim);
+  opacity: 0.55;
+  cursor: default;
+}
+
 .footer__bottom {
   display: flex;
   flex-wrap: wrap;

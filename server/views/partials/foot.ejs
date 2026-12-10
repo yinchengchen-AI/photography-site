@@ -35,7 +35,7 @@
             <% if (item.href && item.href !== '#') { %>
             <a class="link-sweep" href="<%= item.href %>" rel="noopener noreferrer" target="_blank"><%= item.label %></a>
             <% } else { %>
-            <a class="link-sweep" href="#" aria-disabled="true" tabindex="-1" title="待填写链接"><%= item.label %></a>
+            <span class="footer__pending" title="待填写链接"><%= item.label %></span>
             <% } %>
           </li>
           <% }) %>

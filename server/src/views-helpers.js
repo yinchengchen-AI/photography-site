@@ -5,6 +5,18 @@
  * 放在这里而不是写进 EJS：这些逻辑有分支、要转义、要复用，
  * 塞进模板会变成一坨难以测试的内联 JS。
  */
+import { config } from './config.js';
+
+/**
+ * 生成站点绝对地址，供 canonical / og:image 使用。
+ * 优先用配置的 SITE_URL —— 请求里的 Host 头可以被客户端伪造，
+ * 直接用它拼 canonical 会让搜索引擎把任意域名当成规范地址。
+ * 只有本地开发（没配 SITE_URL）时才退回请求的 protocol + host。
+ */
+export function absoluteUrl(req, pathname = '/') {
+  const origin = config.siteUrl || `${req.protocol}://${req.get('host')}`;
+  return `${origin}${pathname.startsWith('/') ? pathname : `/${pathname}`}`;
+}
 
 /** 三档尺寸的路径。suffix: '' | '-md' | '-sm' */
 export function img(slug, suffix = '') {
@@ -75,6 +87,21 @@ function safeHref(url) {
 }
 
 /**
+ * 图片地址白名单，与 safeHref 同理。
+ * 链接做了协议校验，图片却没有 —— 从别处粘贴来的 `javascript:` 或
+ * `data:image/svg+xml` 地址一样会被渲染进 src。这里只放行 HTTPS 外链、
+ * 站内路径与相对路径；显式协议、协议相对地址和反斜杠路径一律拒绝，
+ * 不合法就降级成纯文本 alt。外链必须与 index.js 的 img-src CSP 保持一致。
+ */
+function safeImageSrc(url) {
+  const v = String(url).trim().toLowerCase();
+  if (v.startsWith('//') || v.includes('\\')) return false;
+  if (v.startsWith('https:')) return true;
+  if (/^[a-z][a-z\d+.-]*:/.test(v)) return false;
+  return true;
+}
+
+/**
  * Markdown 子集渲染
  * ---------------------------------------------------------------------------
  * 只支持手记真正会用到的语法：标题、段落、粗体、斜体、行内代码、
@@ -99,7 +126,12 @@ export function markdown(source) {
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-      .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img src="$2" alt="$1" loading="lazy" decoding="async">')
+      // 图片也要过白名单：alt 与 url 此刻都已 esc 过，直接回填安全
+      .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) =>
+        safeImageSrc(url)
+          ? `<img src="${url}" alt="${alt}" loading="lazy" decoding="async">`
+          : alt
+      )
       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, url) =>
         safeHref(url)
           ? `<a class="link-sweep" href="${url}" rel="noopener noreferrer">${text}</a>`
@@ -174,8 +206,11 @@ export function markdown(source) {
     // 图片独占一行 → figure
     const solo = line.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
     if (solo) {
+      const src = safeImageSrc(solo[2]) ? esc(solo[2]) : '';
       out.push(
-        `<figure><img src="${esc(solo[2])}" alt="${esc(solo[1])}" loading="lazy" decoding="async"></figure>`
+        src
+          ? `<figure><img src="${src}" alt="${esc(solo[1])}" loading="lazy" decoding="async"></figure>`
+          : `<p>${esc(solo[1])}</p>`
       );
       i += 1;
       continue;
@@ -225,6 +260,7 @@ export function siteTitle(s, pageTitle) {
 }
 
 export const helpers = {
+  absoluteUrl,
   img,
   srcset,
   exifLine,

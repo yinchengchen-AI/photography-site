@@ -15,7 +15,7 @@ import * as Photos from '../models/photos.js';
 import * as Albums from '../models/albums.js';
 import * as Posts from '../models/posts.js';
 import { listGear, listMilestones } from '../models/about.js';
-import { photoView, siteTitle, excerpt, helpers } from '../views-helpers.js';
+import { photoView, siteTitle, excerpt, helpers, absoluteUrl } from '../views-helpers.js';
 
 export const pagesRouter = express.Router();
 
@@ -53,7 +53,7 @@ pagesRouter.get('/', (req, res) => {
   res.render('index', {
     title: s.site_title,
     description: s.site_description,
-    canonical: `${req.protocol}://${req.get('host')}/`,
+    canonical: absoluteUrl(req, '/'),
     preloadImage: hero ? hero.src : null,
     hero,
     series,
@@ -112,7 +112,7 @@ pagesRouter.get('/gallery', (req, res, next) => {
   res.render('gallery', {
     title: siteTitle(s, `画廊 · ${label}`),
     description: `${label}的摄影作品，支持高清灯箱浏览与完整拍摄参数查看。`,
-    canonical: `${req.protocol}://${req.get('host')}/gallery${activeCat === 'all' ? '' : `?cat=${activeCat}`}`,
+    canonical: absoluteUrl(req, `/gallery${activeCat === 'all' ? '' : `?cat=${activeCat}`}`),
     albums,
     photos,
     activeCat,
@@ -140,7 +140,7 @@ pagesRouter.get('/about', (req, res) => {
   res.render('about', {
     title: siteTitle(s, '关于'),
     description: `${s.photographer}的自述、常用器材清单与拍摄履历。`,
-    canonical: `${req.protocol}://${req.get('host')}/about`,
+    canonical: absoluteUrl(req, '/about'),
     portrait: portraitRow ? photoView(portraitRow) : null,
     gear: listGear(),
     milestones: listMilestones(),
@@ -167,7 +167,7 @@ pagesRouter.get('/journal', (req, res) => {
   res.render('journal', {
     title: siteTitle(s, '拍摄手记'),
     description: '拍摄过程中的故事、失败案例与可直接上手的技巧。',
-    canonical: `${req.protocol}://${req.get('host')}/journal`,
+    canonical: absoluteUrl(req, '/journal'),
     posts,
     feature,
     rest,
@@ -185,9 +185,9 @@ pagesRouter.get('/journal/:slug', (req, res, next) => {
   res.render('post', {
     title: siteTitle(s, post.title),
     description: post.standfirst || excerpt(post.bodyMd, 140),
-    canonical: `${req.protocol}://${req.get('host')}/journal/${post.slug}`,
+    canonical: absoluteUrl(req, `/journal/${post.slug}`),
     ogType: 'article',
-    ogImage: cover ? `${req.protocol}://${req.get('host')}${cover.src}` : null,
+    ogImage: cover ? absoluteUrl(req, cover.src) : null,
     post,
     cover,
     neighbours: Posts.neighbours(post),

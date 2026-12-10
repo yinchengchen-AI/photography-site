@@ -85,7 +85,7 @@ app.use((req, res, next) => {
     "default-src 'self'",
     `script-src 'self' 'nonce-${res.locals.cspNonce}'`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    "img-src 'self' data: https:",
     "font-src 'self'",
     "form-action 'self'",
     "base-uri 'self'",

@@ -19,10 +19,42 @@ function int(name, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function readSiteUrl() {
+  const raw = (process.env.SITE_URL || '').trim();
+  if (!raw) {
+    if ((process.env.NODE_ENV || 'development') === 'production') {
+      throw new Error('生产环境必须设置 SITE_URL，例如 https://photos.example.com');
+    }
+    return '';
+  }
+
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error('SITE_URL 必须是合法的 HTTP(S) 站点地址');
+  }
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username || url.password || url.pathname !== '/' || url.search || url.hash
+  ) {
+    throw new Error('SITE_URL 只能包含 HTTP(S) origin，不能带用户信息、路径、查询或哈希');
+  }
+  return url.origin;
+}
+
 export const config = {
   env: process.env.NODE_ENV || 'development',
   port: int('PORT', 3000),
   host: process.env.HOST || '127.0.0.1',
+
+  /**
+   * 站点对外规范地址（不含末尾斜杠），用于 canonical 与 og:image。
+   * 生产环境务必设置：canonical 不能用请求里的 Host 头拼，Host 可被伪造，
+   * 会导致搜索引擎把别人域名当成规范地址，或被用来投毒分享卡片。
+   * 未设置时（本地开发）才退回 req.protocol + req.get('host')。
+   */
+  siteUrl: readSiteUrl(),
 
   /** 站点根目录 —— 静态资源与模板都相对它解析 */
   siteRoot: SITE_ROOT,

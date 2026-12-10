@@ -2079,6 +2079,15 @@
     return false;
   }
 
+  // 与服务端 safeImageSrc 保持一致：预览里能显示的图片，发布后也必须能显示。
+  function safeImageSrc(url) {
+    const v = String(url).trim().toLowerCase();
+    if (v.startsWith('//') || v.includes('\\')) return false;
+    if (v.startsWith('https:')) return true;
+    if (/^[a-z][a-z\d+.-]*:/.test(v)) return false;
+    return true;
+  }
+
   function markdownPreview(source) {
     if (!source) return '<p style="color:var(--a-muted)">左侧输入正文，这里实时预览。</p>';
 
@@ -2087,7 +2096,9 @@
         .replace(/`([^`]+)`/g, '<code>$1</code>')
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-        .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img src="$2" alt="$1">')
+        .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) =>
+          safeImageSrc(url) ? `<img src="${url}" alt="${alt}">` : alt
+        )
         .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, url) =>
           safeHref(url) ? `<a href="${url}" rel="noopener">${text}</a>` : text
         );
@@ -2138,7 +2149,12 @@
       }
 
       const solo = line.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
-      if (solo) { out.push(`<img src="${esc(solo[2])}" alt="${esc(solo[1])}">`); i += 1; continue; }
+      if (solo) {
+        const src = safeImageSrc(solo[2]) ? esc(solo[2]) : '';
+        out.push(src ? `<img src="${src}" alt="${esc(solo[1])}">` : `<p>${esc(solo[1])}</p>`);
+        i += 1;
+        continue;
+      }
 
       const para = [];
       while (

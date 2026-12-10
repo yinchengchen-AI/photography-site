@@ -126,9 +126,13 @@ export async function readMetadata(filePath) {
  * 这个串会被写进 styles/lqip.css，在 <head> 同步加载，
  * 保证「显影」动效永远有起始帧、不会出现白块。
  */
-export async function buildLqip(input) {
-  const buf = await sharp(input, { failOn: 'none' })
-    .rotate() // 先按 EXIF 转正，否则手机竖拍图会躺倒
+export async function buildLqip(input, crop = null) {
+  let pipe = sharp(input, { failOn: 'none' })
+    .rotate(); // 先按 EXIF 转正，否则手机竖拍图会躺倒
+  // 与三档派生图共用同一裁切区域：否则带 trimBottom（裁掉 AI 标识）的图，
+  // 占位图里仍会残留那条被裁掉的底边，显影起始帧和最终画面不一致。
+  if (crop) pipe = pipe.extract(crop);
+  const buf = await pipe
     .resize({ width: config.lqipWidth, kernel: 'lanczos3' })
     .blur(1.1)
     .jpeg({ quality: 42, optimize: true })
@@ -162,14 +166,20 @@ export async function processPhoto(inputPath, fileBase, options = {}) {
   const cropH = srcH - top - Math.round(srcH * trimBottom);
   if (cropH <= 0) throw new Error('裁切比例过大，图片高度不足');
 
+  // 裁切区域只算一次，三档派生图与 LQIP 共用，杜绝两者裁得不一样。
+  const crop = { left: 0, top, width: srcW, height: cropH };
+
   // 基准流水线：转正 + 裁切。后面三档尺寸都从它派生。
   const base = () =>
     sharp(inputPath, { failOn: 'none' })
       .rotate()
-      .extract({ left: 0, top, width: srcW, height: cropH });
+      .extract(crop);
 
-  // 产出前先拿到真实尺寸（长边可能不足 1600，此时不放大）
-  const probe = await base().metadata();
+  // 产出前先拿到真实尺寸（长边可能不足 1600，此时不放大）。
+  // 关键：sharp 的 .metadata() 只描述「输入文件」，不会反映 .rotate()/.extract()
+  // 的结果 —— 裁掉底部后它会谎报原始高度，写进库的 width/height/aspect 就全错了。
+  // 必须让裁切管道真正跑一次，再读 toBuffer 返回的 info 才是权威尺寸。
+  const { info: probe } = await base().toBuffer({ resolveWithObject: true });
   const outW = probe.width;
   const outH = probe.height;
 
@@ -200,7 +210,7 @@ export async function processPhoto(inputPath, fileBase, options = {}) {
     written[suffix || 'full'] = { file: dest, bytes: fs.statSync(dest).size };
   }
 
-  const lqip = await buildLqip(inputPath);
+  const lqip = await buildLqip(inputPath, crop);
 
   // 保存一张转正后的 1600px 全尺寸作为「原图留档」，
   // 方便日后换比例重新裁切，不用再让用户上传一次
